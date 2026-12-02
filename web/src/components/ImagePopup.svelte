@@ -16,9 +16,16 @@
     id,
     side = "below",
     up = false,
+    href,
+    onpointerenter,
+    onpointerleave,
   }: {
     scans: Scan[];
     id: string;
+    // Image page with all CVEs
+    href: string;
+    onpointerenter?: () => void;
+    onpointerleave?: () => void;
     // Next to the card (outside its padding) or below the row
     side?: "right" | "left" | "below";
     // Align to the bottom of the row (rows in the lower half of the window)
@@ -47,7 +54,12 @@
   let recorded = $derived(scans.some((s) => s.top_fixable));
 </script>
 
-<div class="popup {side}" class:up role="tooltip" {id}>
+<div
+  class="popup {side}"
+  class:up
+  role="tooltip"
+  {id}
+>
   <p class="mono ref">{first.image}</p>
   <p class="muted">{first.image_description}</p>
   <dl>
@@ -98,7 +110,10 @@
       {/each}
     </ul>
     {#if fixable > rows.length}
-      <p class="muted">… more with a fix - click for all</p>
+      <!-- Only the link catches the mouse, the popup does not cover the rows -->
+      <p>
+        <a {href} {onpointerenter} {onpointerleave}>… more with a fix - show all</a>
+      </p>
     {/if}
   {:else}
     <p class="fix">No CVE with an available fix.</p>
@@ -110,13 +125,22 @@
     position: absolute;
     z-index: 20;
     width: 440px;
-    background: #1b2130;
-    border: 1px solid rgb(167 139 250 / 40%);
+    background:
+      linear-gradient(160deg, rgb(167 139 250 / 18%), transparent 45%),
+      var(--popup);
+    border: 1px solid var(--accent);
+    border-top: 3px solid var(--accent);
     border-radius: 12px;
     padding: 0.85rem 1rem;
-    box-shadow: 0 16px 40px rgb(0 0 0 / 55%);
+    box-shadow:
+      0 0 0 4px rgb(167 139 250 / 15%),
+      0 18px 48px rgb(0 0 0 / 70%);
     pointer-events: none;
     font-size: 0.85rem;
+  }
+
+  a {
+    pointer-events: auto;
   }
 
   /* The row is inside the card padding (1.25rem) */
@@ -152,6 +176,7 @@
 
   .ref {
     font-weight: 600;
+    color: var(--accent);
     word-break: break-all;
   }
 

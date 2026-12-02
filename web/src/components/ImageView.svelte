@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HeaderTip from "./HeaderTip.svelte";
   import {
     counts,
     daily,
@@ -318,12 +319,42 @@
                 <th>CVE</th>
                 <th>Severity</th>
                 <th>Package</th>
-                <th>Scanner</th>
-                <th>First detected</th>
-                <th>Fix available</th>
-                <th>Removed</th>
-                <th class="num">Days in image</th>
-                <th class="num">Days from fix</th>
+                <th>
+                  <HeaderTip
+                    label="Scanner"
+                    text="Scanner which reported the CVE"
+                  />
+                </th>
+                <th>
+                  <HeaderTip
+                    label="First detected"
+                    text="First scan which found the CVE in this image"
+                  />
+                </th>
+                <th>
+                  <HeaderTip
+                    label="Fix available"
+                    text="First scan which reported a fixed package version"
+                  />
+                </th>
+                <th>
+                  <HeaderTip
+                    label="Removed"
+                    text="First scan without the CVE - the vendor shipped a fixed image"
+                  />
+                </th>
+                <th class="num">
+                  <HeaderTip
+                    label="Days in image"
+                    text="Days from first detected to removed"
+                  />
+                </th>
+                <th class="num">
+                  <HeaderTip
+                    label="Days from fix"
+                    text="Days from the available fix to removed"
+                  />
+                </th>
               </tr>
             </thead>
             <tbody>

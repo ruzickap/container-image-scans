@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HeaderTip from "./HeaderTip.svelte";
   import { SvelteSet } from "svelte/reactivity";
   import {
     SEVERITIES,
@@ -100,13 +101,43 @@
       <tr>
         <th><span class="sr-only">Details</span></th>
         <th>CVE</th>
-        <th>Severity</th>
+        <th>
+          <HeaderTip
+            label="Severity"
+            text="Worst severity of all scanners"
+          />
+        </th>
         <th>Package</th>
-        <th>Installed</th>
-        <th>Fixed in</th>
-        <th>Found by</th>
-        <th>First detected</th>
-        <th class="num">Age</th>
+        <th>
+          <HeaderTip
+            label="Installed"
+            text="Package version in the image"
+          />
+        </th>
+        <th>
+          <HeaderTip
+            label="Fixed in"
+            text="Package version without the CVE, - when there is no fix yet"
+          />
+        </th>
+        <th>
+          <HeaderTip
+            label="Found by"
+            text="Scanners which reported the CVE, colored by their severity"
+          />
+        </th>
+        <th>
+          <HeaderTip
+            label="First detected"
+            text="First scan which found the CVE in this image"
+          />
+        </th>
+        <th class="num">
+          <HeaderTip
+            label="Age"
+            text="Days since the CVE was first detected in this image"
+          />
+        </th>
       </tr>
     </thead>
     <tbody>

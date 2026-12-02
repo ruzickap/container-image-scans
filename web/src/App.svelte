@@ -82,16 +82,18 @@
         >
       {/each}
     </nav>
-    <div class="controls">
-      <label>
-        Range
-        <select bind:value={range}>
-          {#each RANGES as days (days)}
-            <option value={days}>{days} days</option>
-          {/each}
-        </select>
-      </label>
-    </div>
+    {#if ["compare", "image", "scanners"].includes(route.tab)}
+      <div class="controls">
+        <label>
+          Range
+          <select bind:value={range}>
+            {#each RANGES as days (days)}
+              <option value={days}>{days} days</option>
+            {/each}
+          </select>
+        </label>
+      </div>
+    {/if}
   </div>
 </header>
 
