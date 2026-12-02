@@ -17,6 +17,7 @@
   import { load, type Cve, type Scan } from "../lib/dynamodb";
   import { loadHistory } from "../lib/history";
   import GroupChips from "./GroupChips.svelte";
+  import HeaderTip from "./HeaderTip.svelte";
   import ImageLink from "./ImageLink.svelte";
   import LineChart from "./LineChart.svelte";
   import SeverityCounts from "./SeverityCounts.svelte";
@@ -73,19 +74,47 @@
 
   <article class="card">
     <div class="card-head"><h2>Agreement of the latest scans</h2></div>
+    <p class="muted">
+      The first columns are the CVEs every scanner found in its latest scan.
+      The comparison matches the CVEs by CVE ID and package - <b>Found by all</b>
+      were reported by every scanner, <b>Only …</b> by just that one, and
+      <b>Severity differs</b> counts CVEs the scanners rated differently. It is
+      loaded per image on <b>Compare CVEs</b> (it reads all CVEs of the image),
+      and only when all scanners scanned the same image digest.
+    </p>
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
             <th>Image</th>
             {#each scanners as scanner (scanner)}
-              <th class="num">{scannerName(scanner)}</th>
+              <th class="num">
+                <HeaderTip
+                  label={scannerName(scanner)}
+                  text={`CVEs ${scannerName(scanner)} found in its latest scan`}
+                />
+              </th>
             {/each}
-            <th class="num">Found by all</th>
+            <th class="num">
+              <HeaderTip
+                label="Found by all"
+                text="CVEs (CVE ID + package) reported by every scanner"
+              />
+            </th>
             {#each scanners as scanner (scanner)}
-              <th class="num">Only {scannerName(scanner)}</th>
+              <th class="num">
+                <HeaderTip
+                  label={`Only ${scannerName(scanner)}`}
+                  text={`CVEs reported only by ${scannerName(scanner)}, missed by the other scanners`}
+                />
+              </th>
             {/each}
-            <th class="num">Severity differs</th>
+            <th class="num">
+              <HeaderTip
+                label="Severity differs"
+                text="CVEs found by more scanners, each rating a different severity"
+              />
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -187,6 +216,11 @@
 <style>
   .card-head .mono {
     font-size: 0.75rem;
+  }
+
+  .card > p {
+    margin: 0 0 0.75rem;
+    font-size: 0.85rem;
   }
 
   .per-scanner {

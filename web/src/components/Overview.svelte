@@ -27,7 +27,10 @@
       };
     }),
   );
-  let images = $derived(byImage(scans));
+  // ISO strings sort by time
+  let scannedAt = $derived(
+    scans.reduce((last, s) => (s.scanned_at > last ? s.scanned_at : last), ""),
+  );
   // Image (group#vendor) with the open popup - opens after a short hover, so
   // moving the mouse over the page does not flash a popup for every row
   let popup = $state<string>();
@@ -60,15 +63,12 @@
       location.hash = url;
     }
   }
+  // Delayed, so the mouse can move from the row into the popup
   function close() {
     clearTimeout(timer);
-    popup = undefined;
+    timer = setTimeout(() => (popup = undefined), 300);
   }
 
-  const sum = (scanner: string, value: (s: Scan) => number) =>
-    scans
-      .filter((s) => s.scanner === scanner)
-      .reduce((total, s) => total + value(s), 0);
 </script>
 
 <section class="stack">
@@ -79,27 +79,19 @@
         Images of the same purpose from different vendors, scanned every night
         by {scanners.map(scannerName).join(" and ")}. Select an image for its CVEs and history.
       </p>
+      {#if scannedAt}
+        <p class="muted">
+          <span aria-hidden="true">🕒</span> Last scan:
+          <time datetime={scannedAt}
+            >{new Date(scannedAt).toLocaleString("en-US", {
+              dateStyle: "medium",
+              timeStyle: "short",
+              timeZone: "UTC",
+            })} UTC</time
+          >
+        </p>
+      {/if}
     </div>
-    <dl class="kpis">
-      <div><dt>Images</dt><dd>{images.length}</dd></div>
-      <div>
-        <dt>CVE-free</dt>
-        <dd class="good">
-          {images.filter((i) => i.scans.every((s) => !s.cve_total)).length}
-        </dd>
-      </div>
-      {#each scanners as scanner (scanner)}
-        <div>
-          <dt>{scannerName(scanner)} CVEs</dt>
-          <dd>
-            {sum(scanner, (s) => s.cve_total)}
-            <small class="sev-critical"
-              >{sum(scanner, (s) => s.cve_critical)} critical</small
-            >
-          </dd>
-        </div>
-      {/each}
-    </dl>
   </div>
 
   <div class="grid">
@@ -124,6 +116,8 @@
                 class:active={popup === key}
                 onpointerenter={(event) => open(key, event.currentTarget)}
                 onpointerleave={close}
+                onfocusin={(event) => open(key, event.currentTarget)}
+                onfocusout={close}
                 onclick={(event) =>
                   go(event, href("image", g.group, image.vendor))}
               >
@@ -134,9 +128,7 @@
                       aria-describedby={popup === key
                         ? `popup-${key}`
                         : undefined}
-                      onfocus={(event) =>
-                        open(key, event.currentTarget.closest(".row")!)}
-                      onblur={close}>{image.vendor}</a
+                      >{image.vendor}</a
                     >
                     {#if image.average === g.images[0].average && g.images.some((i) => i.average > image.average)}
                       <span class="badge best">fewest CVEs</span>
@@ -171,7 +163,15 @@
                 </span>
               </div>
               {#if popup === key}
-                <ImagePopup scans={image.scans} id="popup-{key}" {side} {up} />
+                <ImagePopup
+                  scans={image.scans}
+                  id="popup-{key}"
+                  {side}
+                  {up}
+                  href={href("image", g.group, image.vendor)}
+                  onenter={() => clearTimeout(timer)}
+                  onleave={close}
+                />
               {/if}
             </li>
           {/each}
@@ -200,37 +200,9 @@
     margin: 0.4rem 0 0;
   }
 
-  .kpis {
-    display: flex;
-    gap: 2rem;
-    margin: 0;
-  }
-
-  dt {
-    color: var(--muted);
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-
-  dd {
-    margin: 0;
-    font-size: 1.6rem;
-    font-weight: 600;
-  }
-
-  dd small {
-    display: block;
-    font-size: 0.75rem;
-    font-weight: 500;
-  }
-
-  .good {
-    color: var(--good);
-  }
-
   h2 {
     font-size: 1.15rem;
+    text-transform: capitalize;
   }
 
   ul {

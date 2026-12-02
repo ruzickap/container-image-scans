@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HeaderTip from "./HeaderTip.svelte";
   import {
     byImage,
     color,
@@ -134,11 +135,36 @@
             <tr>
               <th>Image</th>
               <th>Scanner</th>
-              <th>Severity</th>
-              <th class="num">Total</th>
-              <th class="num">Fixable</th>
-              <th class="num">Δ</th>
-              <th>Scanned</th>
+              <th>
+                <HeaderTip
+                  label="Severity"
+                  text="Latest CVEs of the image by severity: critical, high, medium, low, unknown"
+                />
+              </th>
+              <th class="num">
+                <HeaderTip
+                  label="Total"
+                  text="All CVEs found in the latest scan"
+                />
+              </th>
+              <th class="num">
+                <HeaderTip
+                  label="Fixable"
+                  text="CVEs with a fixed package version available"
+                />
+              </th>
+              <th class="num">
+                <HeaderTip
+                  label="Δ"
+                  text="Change of the total CVEs since the first scan in the selected range"
+                />
+              </th>
+              <th>
+                <HeaderTip
+                  label="Scanned"
+                  text="Time of the latest scan"
+                />
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -205,11 +231,36 @@
             <tr>
               <th>Image</th>
               <th>Scanner</th>
-              <th class="num">CVEs removed</th>
-              <th class="num">Days in image</th>
-              <th class="num">Days from fix to image</th>
-              <th class="num">Open with fix</th>
-              <th class="num">Longest wait</th>
+              <th class="num">
+                <HeaderTip
+                  label="CVEs removed"
+                  text="CVEs which were in the image and are gone since the CVE tracking started"
+                />
+              </th>
+              <th class="num">
+                <HeaderTip
+                  label="Days in image"
+                  text="Median days a removed CVE was in the image"
+                />
+              </th>
+              <th class="num">
+                <HeaderTip
+                  label="Days from fix to image"
+                  text="Median days from the first fixed package version to an image without the CVE"
+                />
+              </th>
+              <th class="num">
+                <HeaderTip
+                  label="Open with fix"
+                  text="CVEs still in the image although a fixed package version is available"
+                />
+              </th>
+              <th class="num">
+                <HeaderTip
+                  label="Longest wait"
+                  text="Days the oldest open CVE with a fix has been waiting for a new image"
+                />
+              </th>
             </tr>
           </thead>
           <tbody>

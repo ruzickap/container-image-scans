@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SvelteSet } from "svelte/reactivity";
   import { formatDate, formatDay, niceTicks } from "../lib/data";
 
   interface Series {
@@ -19,12 +20,15 @@
   const PAD = { top: 10, right: 12, bottom: 24, left: 40 };
   let width = $state(0);
   let hover = $state<number>();
+  // Series hidden by a click on their legend entry
+  const hidden = new SvelteSet<string>();
+  let shown = $derived(series.filter((s) => !hidden.has(s.name)));
 
   let xs = $derived(
     [...new Set(series.flatMap((s) => s.points.map((p) => p.x)))].sort(),
   );
   let ticks = $derived(
-    niceTicks(Math.max(1, ...series.flatMap((s) => s.points.map((p) => p.y)))),
+    niceTicks(Math.max(1, ...shown.flatMap((s) => s.points.map((p) => p.y)))),
   );
   let w = $derived(Math.max(width, 240));
   let plotW = $derived(w - PAD.left - PAD.right);
@@ -47,7 +51,12 @@
 <div class="chart" bind:clientWidth={width}>
   <div class="legend">
     {#each series as s (s.name)}
-      <span
+      <button
+        type="button"
+        aria-pressed={!hidden.has(s.name)}
+        title="Show / hide this line"
+        onclick={() =>
+          hidden.has(s.name) ? hidden.delete(s.name) : hidden.add(s.name)}
         ><svg width="18" height="8" aria-hidden="true"
           ><line
             x1="0"
@@ -58,7 +67,7 @@
             stroke-width="2"
             stroke-dasharray={s.dash}
           /></svg
-        >{s.name}</span
+        >{s.name}</button
       >
     {/each}
   </div>
@@ -67,7 +76,7 @@
       width={w}
       {height}
       role="img"
-      aria-label="{title}: {series.length} series, {xs.length} days"
+      aria-label="{title}: {shown.length} series, {xs.length} days"
       {onpointermove}
       onpointerleave={() => (hover = undefined)}
     >
@@ -99,7 +108,7 @@
           y2={PAD.top + plotH}
         />
       {/if}
-      {#each series as s (s.name)}
+      {#each shown as s (s.name)}
         <polyline
           fill="none"
           stroke={s.color}
@@ -120,7 +129,7 @@
         class:flip={hover > xs.length / 2}
       >
         <strong>{formatDate(x)}</strong>
-        {#each series as s (s.name)}
+        {#each shown as s (s.name)}
           {@const point = s.points.find((p) => p.x === x)}
           <div class="row">
             <span><i style:background={s.color}></i>{s.name}</span>
@@ -135,6 +144,20 @@
 </div>
 
 <style>
+  .legend button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .legend button[aria-pressed="false"] {
+    opacity: 0.4;
+    text-decoration: line-through;
+  }
+
   .legend svg {
     display: inline;
     margin-right: 0.35rem;

@@ -102,10 +102,20 @@ describe("App", () => {
         scan("python", "chainguard", "trivy", 1),
         scan("python", "chainguard", "grype", 5),
         scan("base", "alpine", "trivy"),
+        {
+          ...scan("base", "debian", "trivy"),
+          scanned_at: "2026-11-21T03:15:00Z",
+        },
       ],
     });
     render(App);
 
+    // The newest scan time
+    expect(
+      await screen.findByText(/^Nov 21, 2026.+3:15\sAM UTC$/),
+    ).toBeInTheDocument();
+    // No time range on the first page
+    expect(screen.queryByLabelText("Range")).not.toBeInTheDocument();
     const python = (
       await screen.findByRole("heading", { name: "python" })
     ).closest("article")!;
@@ -353,6 +363,15 @@ describe("App", () => {
       ["0", "1", "0"],
       ["2", "1", "-3"],
     ]);
+
+    // A click on the legend hides the line
+    expect(screen.getByLabelText("Range")).toBeInTheDocument();
+    const chart = screen.getByRole("img", { name: /^Total CVEs per image/ });
+    expect(chart).toHaveAccessibleName(/2 series/);
+    const entry = screen.getByRole("button", { name: "docker · Trivy" });
+    await userEvent.click(entry);
+    expect(entry).toHaveAttribute("aria-pressed", "false");
+    expect(chart).toHaveAccessibleName(/1 series/);
   });
 
   it("shares one image cell between the scanner rows of an image", async () => {
@@ -390,7 +409,11 @@ describe("App", () => {
       LATEST: [
         { ...scan("python", "docker", "trivy"), top_fixable: [fix] },
         // The same CVE from the other scanner is listed once
-        { ...scan("python", "docker", "grype"), top_fixable: [fix] },
+        {
+          ...scan("python", "docker", "grype"),
+          top_fixable: [fix],
+          cve_fixable: 9,
+        },
       ],
     });
     render(App);
@@ -402,8 +425,49 @@ describe("App", () => {
     expect(popup).toHaveTextContent("pkg 1.0 → 1.1");
     // Only LATEST is read - no CVE partition per hover
     expect(load).toHaveBeenCalledTimes(1);
+    // The mouse can leave the row and move to the link in the popup
+    const all = within(popup).getByRole("link", { name: /show all/ });
+    expect(all).toHaveAttribute("href", "#/image/python/docker");
     await userEvent.unhover(screen.getByRole("link", { name: "docker" }));
-    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    await userEvent.hover(all);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    // Closes after a delay when the mouse leaves
+    await userEvent.unhover(all);
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("links to all fixable CVEs when the merged list is cut", async () => {
+    // 6 + 6 different CVEs: each scanner stored all, the popup shows 8
+    const fixes = (scanner: string) =>
+      Array.from({ length: 6 }, (_, i) => ({
+        cve_id: `CVE-${scanner}-${i}`,
+        severity: "HIGH",
+        package_name: "pkg",
+        installed_version: "1.0",
+        fixed_version: "1.1",
+      }));
+    data({
+      LATEST: ["trivy", "grype"].map((scanner) => ({
+        ...scan("python", "docker", scanner),
+        cve_fixable: 6,
+        top_fixable: fixes(scanner),
+      })),
+    });
+    render(App);
+
+    // Keyboard: focus on the row opens the popup, Tab reaches its link
+    (await screen.findByRole("link", { name: "docker" })).focus();
+    const popup = await screen.findByRole("tooltip");
+    await userEvent.tab();
+    await userEvent.tab();
+    const all = within(popup).getByRole("link", { name: /show all/ });
+    expect(all).toHaveFocus();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
   });
 
   it("compares the CVEs of the scanners of an image on request", async () => {
@@ -419,6 +483,17 @@ describe("App", () => {
     render(App);
 
     const button = await screen.findByRole("button", { name: "Compare CVEs" });
+    // Column descriptions on the titles
+    const title = screen.getByRole("button", {
+      name: /reported by every scanner/,
+    });
+    // At the window top (jsdom: 0) below the title, inside the window
+    await userEvent.hover(title);
+    expect(title.style.getPropertyValue("--top")).toBe("6px");
+    expect(title.style.getPropertyValue("--bottom")).toBe("auto");
+    expect(title.style.getPropertyValue("--right")).toBe(
+      `${innerWidth - 240 - 8}px`,
+    );
     expect(load).not.toHaveBeenCalledWith("CVES#python#docker#trivy");
     await userEvent.click(button);
 
