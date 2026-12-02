@@ -1,5 +1,7 @@
 # Container Image Scans
 
+![Vibe coded](https://img.shields.io/badge/vibe_coded-AI-blueviolet)
+
 Compare CVE findings across container images using
 [trivy](https://trivy.dev/) and [grype](https://github.com/anchore/grype)
 scanners. Results are stored in [Amazon DynamoDB](https://aws.amazon.com/dynamodb/)
