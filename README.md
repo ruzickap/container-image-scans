@@ -6,6 +6,9 @@ scanners. Results are stored in [Amazon DynamoDB](https://aws.amazon.com/dynamod
 and shown by a dashboard (Vite + Svelte) on GitHub Pages:
 `https://ruzickap.github.io/container-image-scans/`.
 
+> [!NOTE]
+> This project is vibe-coded: it was written mostly by AI coding agents.
+
 ## Table of Contents
 
 - [Architecture](#architecture)
