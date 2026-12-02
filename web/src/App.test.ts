@@ -440,6 +440,36 @@ describe("App", () => {
     );
   });
 
+  it("links to all fixable CVEs when the merged list is cut", async () => {
+    // 6 + 6 different CVEs: each scanner stored all, the popup shows 8
+    const fixes = (scanner: string) =>
+      Array.from({ length: 6 }, (_, i) => ({
+        cve_id: `CVE-${scanner}-${i}`,
+        severity: "HIGH",
+        package_name: "pkg",
+        installed_version: "1.0",
+        fixed_version: "1.1",
+      }));
+    data({
+      LATEST: ["trivy", "grype"].map((scanner) => ({
+        ...scan("python", "docker", scanner),
+        cve_fixable: 6,
+        top_fixable: fixes(scanner),
+      })),
+    });
+    render(App);
+
+    // Keyboard: focus on the row opens the popup, Tab reaches its link
+    (await screen.findByRole("link", { name: "docker" })).focus();
+    const popup = await screen.findByRole("tooltip");
+    await userEvent.tab();
+    await userEvent.tab();
+    const all = within(popup).getByRole("link", { name: /show all/ });
+    expect(all).toHaveFocus();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+  });
+
   it("compares the CVEs of the scanners of an image on request", async () => {
     location.hash = "#/scanners/python";
     data({
@@ -453,10 +483,17 @@ describe("App", () => {
     render(App);
 
     const button = await screen.findByRole("button", { name: "Compare CVEs" });
-    // Column descriptions behind the (i) icons
-    expect(
-      screen.getByRole("button", { name: /reported by every scanner/ }),
-    ).toBeInTheDocument();
+    // Column descriptions on the titles
+    const title = screen.getByRole("button", {
+      name: /reported by every scanner/,
+    });
+    // At the window top (jsdom: 0) below the title, inside the window
+    await userEvent.hover(title);
+    expect(title.style.getPropertyValue("--top")).toBe("6px");
+    expect(title.style.getPropertyValue("--bottom")).toBe("auto");
+    expect(title.style.getPropertyValue("--right")).toBe(
+      `${innerWidth - 240 - 8}px`,
+    );
     expect(load).not.toHaveBeenCalledWith("CVES#python#docker#trivy");
     await userEvent.click(button);
 

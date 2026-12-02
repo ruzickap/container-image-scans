@@ -17,15 +17,16 @@
     side = "below",
     up = false,
     href,
-    onpointerenter,
-    onpointerleave,
+    onenter,
+    onleave,
   }: {
     scans: Scan[];
     id: string;
     // Image page with all CVEs
     href: string;
-    onpointerenter?: () => void;
-    onpointerleave?: () => void;
+    // Mouse or keyboard focus on the link keeps the popup open
+    onenter?: () => void;
+    onleave?: () => void;
     // Next to the card (outside its padding) or below the row
     side?: "right" | "left" | "below";
     // Align to the bottom of the row (rows in the lower half of the window)
@@ -35,7 +36,7 @@
   let first = $derived(scans[0]);
   // Worst fixable CVEs of all scanners - stored in LATEST, no extra reads
   const TOP = 8;
-  let rows = $derived(
+  let merged = $derived(
     mergeCves(
       Object.fromEntries(
         scans.map((s) => [
@@ -48,9 +49,14 @@
           })),
         ]),
       ),
-    ).slice(0, TOP),
+    ),
   );
-  let fixable = $derived(Math.max(...scans.map((s) => s.cve_fixable ?? 0)));
+  let rows = $derived(merged.slice(0, TOP));
+  // Cut here, or a scanner stored only its worst fixable CVEs
+  let more = $derived(
+    merged.length > TOP ||
+      scans.some((s) => (s.cve_fixable ?? 0) > (s.top_fixable?.length ?? 0)),
+  );
   let recorded = $derived(scans.some((s) => s.top_fixable));
 </script>
 
@@ -109,10 +115,16 @@
         </li>
       {/each}
     </ul>
-    {#if fixable > rows.length}
+    {#if more}
       <!-- Only the link catches the mouse, the popup does not cover the rows -->
       <p>
-        <a {href} {onpointerenter} {onpointerleave}>… more with a fix - show all</a>
+        <a
+          {href}
+          onpointerenter={onenter}
+          onpointerleave={onleave}
+          onfocus={onenter}
+          onblur={onleave}
+        >… more with a fix - show all</a>
       </p>
     {/if}
   {:else}

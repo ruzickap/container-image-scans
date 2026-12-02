@@ -2,14 +2,28 @@
   // Table column title with its description on hover / focus
   let { label, text }: { label: string; text: string } = $props();
 
-  // Above the title - fixed, so a scrolling table does not clip it
+  // Above the title (below near the window top), inside the window - fixed,
+  // so a scrolling table does not clip it
   // shortcut: placed once on hover, off while scrolling - recompute on scroll
   // if it annoys
   function place(event: Event) {
     const title = event.currentTarget as HTMLElement;
     const rect = title.getBoundingClientRect();
-    title.style.setProperty("--bottom", `${innerHeight - rect.top + 6}px`);
-    title.style.setProperty("--right", `${innerWidth - rect.right}px`);
+    // .tip width: min(15rem, 100vw - 1rem), ~6 lines high at most
+    const width = Math.min(240, innerWidth - 16);
+    const above = rect.top > 140;
+    title.style.setProperty(
+      "--top",
+      above ? "auto" : `${rect.bottom + 6}px`,
+    );
+    title.style.setProperty(
+      "--bottom",
+      above ? `${innerHeight - rect.top + 6}px` : "auto",
+    );
+    title.style.setProperty(
+      "--right",
+      `${Math.max(8, Math.min(innerWidth - rect.right, innerWidth - width - 8))}px`,
+    );
   }
 </script>
 
@@ -34,9 +48,10 @@
     display: none;
     position: fixed;
     z-index: 10;
+    top: var(--top);
     bottom: var(--bottom);
     right: var(--right);
-    width: 15rem;
+    width: min(15rem, calc(100vw - 1rem));
     padding: 0.5rem 0.7rem;
     background: var(--popup);
     border: 1px solid var(--accent);

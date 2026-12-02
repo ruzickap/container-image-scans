@@ -116,6 +116,8 @@
                 class:active={popup === key}
                 onpointerenter={(event) => open(key, event.currentTarget)}
                 onpointerleave={close}
+                onfocusin={(event) => open(key, event.currentTarget)}
+                onfocusout={close}
                 onclick={(event) =>
                   go(event, href("image", g.group, image.vendor))}
               >
@@ -126,9 +128,7 @@
                       aria-describedby={popup === key
                         ? `popup-${key}`
                         : undefined}
-                      onfocus={(event) =>
-                        open(key, event.currentTarget.closest(".row")!)}
-                      onblur={close}>{image.vendor}</a
+                      >{image.vendor}</a
                     >
                     {#if image.average === g.images[0].average && g.images.some((i) => i.average > image.average)}
                       <span class="badge best">fewest CVEs</span>
@@ -169,8 +169,8 @@
                   {side}
                   {up}
                   href={href("image", g.group, image.vendor)}
-                  onpointerenter={() => clearTimeout(timer)}
-                  onpointerleave={close}
+                  onenter={() => clearTimeout(timer)}
+                  onleave={close}
                 />
               {/if}
             </li>
