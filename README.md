@@ -3,8 +3,8 @@
 ![Vibe coded](https://img.shields.io/badge/vibe_coded-AI-blueviolet)
 
 Compare CVE findings across container images using
-[trivy](https://trivy.dev/) and [grype](https://github.com/anchore/grype)
-scanners. Results are stored in [Amazon DynamoDB](https://aws.amazon.com/dynamodb/)
+[trivy](https://trivy.dev/), [grype](https://github.com/anchore/grype)
+and [Wiz CLI](https://docs.wiz.io/docs/use-wiz-cli) scanners. Results are stored in [Amazon DynamoDB](https://aws.amazon.com/dynamodb/)
 and shown by a dashboard (Vite + Svelte) on GitHub Pages:
 `https://ruzickap.github.io/container-image-scans/`.
 
@@ -29,12 +29,14 @@ flowchart LR
   GHA["GitHub Actions (nightly, OIDC)"]
   TRIVY["trivy"]
   GRYPE["grype"]
+  WIZCLI["wizcli"]
   DB[("DynamoDB container-image-scans")]
   COGNITO["Cognito identity pool (guest)"]
   WEB["Dashboard (GitHub Pages)"]
 
   GHA --> TRIVY
   GHA --> GRYPE
+  GHA --> WIZCLI
   GHA -- "BatchWriteItem" --> DB
   WEB -- "guest credentials" --> COGNITO
   WEB -- "Query" --> DB
@@ -123,7 +125,8 @@ Keep this tree in sync with `images.yml`.
 ## Prerequisites
 
 - [mise](https://mise.jdx.dev/) (`curl https://mise.run | sh`) - manages
-  Bun, grype, trivy, and [uv](https://docs.astral.sh/uv/) via `mise.toml`.
+  Bun, grype, trivy, wizcli, and [uv](https://docs.astral.sh/uv/) via
+  `mise.toml`.
   uv installs Python (`.python-version`) and the scanner dependencies
   (`uv.lock`). Run `mise install` after cloning
 - [Docker](https://www.docker.com/) (for running scans locally)
@@ -183,8 +186,13 @@ the scan.
   image of the same vendor replaces the old row. Removed groups / vendors
   stay until the TTL deletes them
 - Severity, package, and versions are the scanner's own values (from its
-  JSON report: `trivy --format json`, `grype --by-cve -o json`), one entry
-  per CVE and package - so trivy and grype counts are comparable
+  JSON report: `trivy --format json`, `grype --by-cve -o json`,
+  `wizcli scan container-image --json-output-file`), one entry per CVE and
+  package - so the scanner counts are comparable
+- wizcli scans only with a Wiz service account (`WIZ_CLIENT_ID` /
+  `WIZ_CLIENT_SECRET`), reports all CVEs (`--by-policy-hits DISABLED`,
+  exit code 4 = Wiz policy failure is a valid scan) and does not publish
+  the scans to Wiz (`--no-publish`). Its `INFORMATIONAL` severity is `LOW`
 - A failed pull, scanner run, or upload is skipped - the dashboard keeps
   the previous result. The other images are still scanned, the run fails
   at the end
@@ -263,9 +271,14 @@ credentials, DynamoDB Local accepts any).
   the credentials are valid 1 hour - so the run is limited to 1 hour
   (`timeout-minutes: 60`). Images not scanned in time keep their previous
   results
-- Installs trivy, grype, and uv via mise (uv installs Python and the
-  scanner dependencies)
-- Pulls each image, scans it with both scanners, writes the results to
+- Reads the Wiz CLI credentials of a Wiz service account from AWS SSM
+  Parameter Store (`us-east-1`, role from the `WIZ_AWS_ROLE_TO_ASSUME`
+  Actions secret via OIDC, parameters `<WIZ_SSM_PATH>/client-id` and
+  `<WIZ_SSM_PATH>/client-secret` from the `WIZ_SSM_PATH` secret). A
+  failure there only skips the wizcli scans
+- Installs trivy, grype, wizcli, and uv via mise (uv installs Python and
+  the scanner dependencies)
+- Pulls each image, scans it with all scanners, writes the results to
   DynamoDB (`mise run scan:upload`), and removes the image to free the
   runner disk (CI only)
 - Writes the CVE counts of all scans and the failed images to the job
@@ -322,7 +335,7 @@ container-image-scans/
 |       +-- commit-check.yml          # Commit message validation
 |       +-- deploy-web.yml            # Deploy dashboard to GH Pages
 |       +-- mega-linter.yml           # Comprehensive linting + security
-|       +-- nightly-scans.yml         # Nightly trivy + grype scans
+|       +-- nightly-scans.yml         # Nightly trivy + grype + wizcli scans
 |       +-- pr-size-labeler.yml       # Auto-label PRs by size
 |       +-- pr-slack-notification.yml # Slack notifications for PRs
 |       +-- release-please.yml        # Automated releases
