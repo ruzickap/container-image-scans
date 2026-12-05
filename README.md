@@ -192,7 +192,10 @@ the scan.
 - wizcli scans only with a Wiz service account (`WIZ_CLIENT_ID` /
   `WIZ_CLIENT_SECRET`), reports all CVEs (`--by-policy-hits DISABLED`,
   exit code 4 = Wiz policy failure is a valid scan) and does not publish
-  the scans to Wiz (`--no-publish`). Its `INFORMATIONAL` severity is `LOW`
+  the scans to Wiz (`--no-publish`). Its `INFORMATIONAL` severity is `LOW`,
+  CPE names become the product (`cpe:2.3:a:python:python` -> `python`)
+  and a scan times out after 10 minutes. In CI, missing Wiz credentials
+  fail the run at the end (the other scans are still uploaded)
 - A failed pull, scanner run, or upload is skipped - the dashboard keeps
   the previous result. The other images are still scanned, the run fails
   at the end
@@ -275,7 +278,7 @@ credentials, DynamoDB Local accepts any).
   Parameter Store (`us-east-1`, role from the `WIZ_AWS_ROLE_TO_ASSUME`
   Actions secret via OIDC, parameters `<WIZ_SSM_PATH>/client-id` and
   `<WIZ_SSM_PATH>/client-secret` from the `WIZ_SSM_PATH` secret). A
-  failure there only skips the wizcli scans
+  failure there skips the wizcli scans (the run fails at the end)
 - Installs trivy, grype, wizcli, and uv via mise (uv installs Python and
   the scanner dependencies)
 - Pulls each image, scans it with all scanners, writes the results to

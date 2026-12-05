@@ -132,6 +132,15 @@ def grype_cves(report: dict[str, Any]) -> list[CVE]:
     return unique(entries)
 
 
+def wizcli_package(name: str) -> str:
+    """Product of a CPE (cpe:2.3:a:python:python -> python), else the name.
+
+    Like the package names of trivy and grype, so the dashboard matches them.
+    """
+    parts = name.split(":")
+    return parts[4] if name.startswith("cpe:") and len(parts) > 4 else name
+
+
 def wizcli_cves(report: dict[str, Any]) -> list[CVE]:
     """Map a `wizcli scan container-image --json-output-file` report.
 
@@ -145,7 +154,7 @@ def wizcli_cves(report: dict[str, Any]) -> list[CVE]:
             "severity": normalize_severity(vuln.get("severity")),
             "description": vuln.get("description") or "",
             "url": vuln.get("source") or "",
-            "package_name": package.get("name") or "",
+            "package_name": wizcli_package(package.get("name") or ""),
             "installed_version": package.get("version") or "",
             "fixed_version": vuln.get("fixedVersion") or "",
         }
@@ -441,8 +450,8 @@ def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
     The scanners exit 0 when they find CVEs - a non-zero exit is a failure
     (wizcli exits 4 when the CVEs fail the Wiz policy). A missing or invalid
     report is a failure too, not "0 CVEs": every trivy report has
-    "SchemaVersion", every grype report "matches" (also empty), every
-    wizcli report "result".
+    "SchemaVersion", every grype report "matches" (also empty), a
+    wizcli report has "status": {"state": "SUCCESS"}.
     """
     report = workdir / f"{scanner}.json"
     passed = {0}
@@ -461,6 +470,9 @@ def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
         command += ["Secret,SensitiveData,SoftwareSupplyChain,Malware"]
         command += ["--json-output-file", str(report)]
         command += ["--no-color", "--no-style", "--no-telemetry"]
+        # Wiz servers take part in the scan - a hanging one must not stop
+        # the whole run (default timeout: 1 hour)
+        command += ["--timeout", "10m"]
         passed = {0, 4}
     result = run(command)
     if result.returncode not in passed:
@@ -471,7 +483,10 @@ def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
         return trivy_cves(report_data)
     if scanner == "grype" and "matches" in report_data:
         return grype_cves(report_data)
-    if scanner == "wizcli" and "result" in report_data:
+    if (
+        scanner == "wizcli"
+        and (report_data.get("status") or {}).get("state") == "SUCCESS"
+    ):
         return wizcli_cves(report_data)
     print(f"  {scanner} wrote no valid report: {report}", file=sys.stderr)
     return None
@@ -577,6 +592,9 @@ def main() -> int:  # pylint: disable=too-many-locals
 
     rows: list[tuple[str, str, dict[str, int]]] = []
     failures: list[str] = []
+    # Missing Wiz credentials only skip wizcli - still fail the run in CI
+    if os.environ.get("CI") == "true" and "wizcli" not in info:
+        failures.append("wizcli (no Wiz credentials)")
     if table is not None:
         try:
             write_day(table, scanned_at)
