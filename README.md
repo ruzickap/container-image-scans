@@ -190,9 +190,10 @@ the scan.
   `wizcli scan container-image --json-output-file`), one entry per CVE and
   package - so the scanner counts are comparable
 - wizcli scans only with a Wiz service account (`WIZ_CLIENT_ID` /
-  `WIZ_CLIENT_SECRET`), reports all CVEs (`--by-policy-hits DISABLED`,
-  exit code 4 = Wiz policy failure is a valid scan) and does not publish
-  the scans to Wiz (`--no-publish`). Its `INFORMATIONAL` severity is `LOW`,
+  `WIZ_CLIENT_SECRET`), reports all CVEs (`--by-policy-hits DISABLED`),
+  uses only the built-in audit-only `Default vulnerabilities policy`
+  (`--policies`, not the tenant's own policies, exit code 0) and does not
+  publish the scans to Wiz (`--no-publish`). Its `INFORMATIONAL` severity is `LOW`,
   CPE names become the product (`cpe:2.3:a:python:python` -> `python`)
   and a scan times out after 10 minutes. In CI, missing Wiz credentials
   fail the run at the end (the other scans are still uploaded)

@@ -447,14 +447,12 @@ def scanner_info() -> dict[str, dict[str, str]]:
 def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
     """Scan one image with one scanner (None when the scan failed).
 
-    The scanners exit 0 when they find CVEs - a non-zero exit is a failure
-    (wizcli exits 4 when the CVEs fail the Wiz policy). A missing or invalid
-    report is a failure too, not "0 CVEs": every trivy report has
-    "SchemaVersion", every grype report "matches" (also empty), a
+    The scanners exit 0 when they find CVEs - a non-zero exit is a failure.
+    A missing or invalid report is a failure too, not "0 CVEs": every trivy
+    report has "SchemaVersion", every grype report "matches" (also empty), a
     wizcli report has "status": {"state": "SUCCESS"}.
     """
     report = workdir / f"{scanner}.json"
-    passed = {0}
     if scanner == "trivy":
         command = ["trivy", "image", image, "--scanners", "vuln"]
         command += ["--skip-db-update", "--format", "json"]
@@ -463,9 +461,11 @@ def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
         command = ["grype", image, "--by-cve", "--output", "json"]
         command += ["--file", str(report)]
     else:
-        # All CVEs (not only the policy hits), not published to Wiz
+        # All CVEs (not only the policy hits), not published to Wiz. The
+        # built-in audit-only policy exits 0, not the tenant's own policies
         command = ["wizcli", "scan", "container-image", image]
         command += ["--by-policy-hits", "DISABLED", "--no-publish"]
+        command += ["--policies", "Default vulnerabilities policy"]
         command += ["--disabled-scanners"]
         command += ["Secret,SensitiveData,SoftwareSupplyChain,Malware"]
         command += ["--json-output-file", str(report)]
@@ -473,9 +473,8 @@ def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
         # Wiz servers take part in the scan - a hanging one must not stop
         # the whole run (default timeout: 1 hour)
         command += ["--timeout", "10m"]
-        passed = {0, 4}
     result = run(command)
-    if result.returncode not in passed:
+    if result.returncode != 0:
         print(result.stdout + result.stderr, file=sys.stderr)
         return None
     report_data = read_report(report)
