@@ -31,6 +31,37 @@ jobs:
         with:
           persist-credentials: false
 
+      # Wiz CLI credentials of the Wiz service account, a Wiz failure skips
+      # only the wizcli scans
+      - name: Configure AWS credentials (Wiz service account)
+        id: wiz-aws
+        continue-on-error: true
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.WIZ_AWS_ROLE_TO_ASSUME }}
+          aws-region: us-east-1
+
+      - name: Get the Wiz service account credentials
+        if: steps.wiz-aws.outcome == 'success'
+        continue-on-error: true
+        env:
+          SSM_PATH: ${{ secrets.WIZ_SSM_PATH }}
+        run: |
+          SSM=$(aws ssm get-parameters --with-decryption --output json \
+            --names "${SSM_PATH}/client-id" "${SSM_PATH}/client-secret")
+          WIZ_CLIENT_ID=$(jq -r --arg n "${SSM_PATH}/client-id" '.Parameters[] | select(.Name == $n) | .Value' <<< "${SSM}")
+          WIZ_CLIENT_SECRET=$(jq -r --arg n "${SSM_PATH}/client-secret" '.Parameters[] | select(.Name == $n) | .Value' <<< "${SSM}")
+          if [[ -z "${WIZ_CLIENT_ID}" || -z "${WIZ_CLIENT_SECRET}" ]]; then
+            echo "::warning::Missing Wiz SSM parameters, wizcli scans skipped"
+            exit 1
+          fi
+          echo "::add-mask::${WIZ_CLIENT_ID}"
+          echo "::add-mask::${WIZ_CLIENT_SECRET}"
+          {
+            echo "WIZ_CLIENT_ID=${WIZ_CLIENT_ID}"
+            echo "WIZ_CLIENT_SECRET=${WIZ_CLIENT_SECRET}"
+          } >> "${GITHUB_ENV}"
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
@@ -40,7 +71,7 @@ jobs:
       - name: Install the scanner tools via mise
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          install_args: grype trivy uv
+          install_args: grype trivy uv http:wizcli
 
       - name: Run scans and upload results
         run: mise run scan:upload
