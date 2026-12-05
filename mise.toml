@@ -4,6 +4,12 @@ grype = "0.122.1"
 trivy = "0.77.0"
 uv = "0.13.12"
 
+# Wiz CLI - scans only with WIZ_CLIENT_ID / WIZ_CLIENT_SECRET set
+[tools."http:wizcli"]
+version = "1.87.0"
+url = 'https://downloads.wiz.io/v1/wizcli/{{ version }}/wizcli-{{ os(macos="darwin") }}-{{ arch(x64="amd64") }}'
+checksum_url = 'https://downloads.wiz.io/v1/wizcli/{{ version }}/wizcli-{{ os(macos="darwin") }}-{{ arch(x64="amd64") }}-sha256'
+
 # ── Scanner tasks (Python via uv, scripts/scan_and_upload.py) ───
 
 [tasks.scan]

@@ -11,11 +11,14 @@ variables:
   DYNAMODB_TABLE  Table name (default: container-image-scans)
   IMAGES_FILE     Image list (default: images.yml in the repository root)
   GITHUB_STEP_SUMMARY  Markdown summary file (set by GitHub Actions)
+  WIZ_CLIENT_ID / WIZ_CLIENT_SECRET  Wiz service account - also scan with
+                  Wiz CLI (wizcli)
 """
 
 import argparse
 import json
 import os
+import re
 
 # docker / trivy / grype run with fixed arguments, without a shell
 import subprocess  # nosec B404
@@ -71,7 +74,7 @@ def load_images(path: Path) -> list[Image]:
 def normalize_severity(value: str | None) -> str:
     """Map a scanner severity to CRITICAL, HIGH, MEDIUM, LOW or UNKNOWN."""
     severity = (value or "").upper()
-    if severity == "NEGLIGIBLE":  # grype only
+    if severity in ("NEGLIGIBLE", "INFORMATIONAL"):  # grype / wizcli only
         return "LOW"
     return severity if severity in SEVERITIES else "UNKNOWN"
 
@@ -127,6 +130,38 @@ def grype_cves(report: dict[str, Any]) -> list[CVE]:
             }
         )
     return unique(entries)
+
+
+def wizcli_package(name: str) -> str:
+    """Product of a CPE (cpe:2.3:a:python:python -> python), else the name.
+
+    Like the package names of trivy and grype, so the dashboard matches them.
+    """
+    parts = name.split(":")
+    return parts[4] if name.startswith("cpe:") and len(parts) > 4 else name
+
+
+def wizcli_cves(report: dict[str, Any]) -> list[CVE]:
+    """Map a `wizcli scan container-image --json-output-file` report.
+
+    The vulnerabilities are in the OS packages, libraries and CPEs
+    (binaries found by their file path, e.g. /usr/local/bin/python).
+    """
+    result = report.get("result") or {}
+    return unique(
+        {
+            "cve_id": vuln["name"],
+            "severity": normalize_severity(vuln.get("severity")),
+            "description": vuln.get("description") or "",
+            "url": vuln.get("source") or "",
+            "package_name": wizcli_package(package.get("name") or ""),
+            "installed_version": package.get("version") or "",
+            "fixed_version": vuln.get("fixedVersion") or "",
+        }
+        for section in ("osPackages", "libraries", "cpes")
+        for package in result.get(section) or []
+        for vuln in package.get("vulnerabilities") or []
+    )
 
 
 def top_fixable(cves: list[CVE], limit: int = 8) -> list[CVE]:
@@ -383,11 +418,15 @@ def image_metadata(image: str) -> dict[str, Any]:
 
 
 def scanner_info() -> dict[str, dict[str, str]]:
-    """Versions and vulnerability database dates of trivy and grype."""
+    """Versions and vulnerability database dates of the scanners.
+
+    wizcli (no local database) runs only with Wiz credentials in the
+    WIZ_CLIENT_ID / WIZ_CLIENT_SECRET environment variables.
+    """
     trivy = json.loads(run(["trivy", "version", "--format", "json"]).stdout)
     grype = json.loads(run(["grype", "version", "-o", "json"]).stdout)
     grype_db = json.loads(run(["grype", "db", "status", "-o", "json"]).stdout)
-    return {
+    info = {
         "trivy": {
             "version": trivy.get("Version", ""),
             "db": (trivy.get("VulnerabilityDB") or {}).get("UpdatedAt", ""),
@@ -397,6 +436,12 @@ def scanner_info() -> dict[str, dict[str, str]]:
             "db": grype_db.get("built", ""),
         },
     }
+    if os.environ.get("WIZ_CLIENT_ID") and os.environ.get("WIZ_CLIENT_SECRET"):
+        # "Wiz CLI v1.87.0-31b5fd6, built ..." on stderr
+        wizcli = run(["wizcli", "version"])
+        found = re.search(r"Wiz CLI v(\S+),", wizcli.stdout + wizcli.stderr)
+        info["wizcli"] = {"version": found[1] if found else "", "db": ""}
+    return info
 
 
 def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
@@ -404,16 +449,30 @@ def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
 
     The scanners exit 0 when they find CVEs - a non-zero exit is a failure.
     A missing or invalid report is a failure too, not "0 CVEs": every trivy
-    report has "SchemaVersion", every grype report "matches" (also empty).
+    report has "SchemaVersion", every grype report "matches" (also empty), a
+    wizcli report has "status": {"state": "SUCCESS"}.
     """
     report = workdir / f"{scanner}.json"
     if scanner == "trivy":
         command = ["trivy", "image", image, "--scanners", "vuln"]
         command += ["--skip-db-update", "--format", "json"]
         command += ["--output", str(report)]
-    else:
+    elif scanner == "grype":
         command = ["grype", image, "--by-cve", "--output", "json"]
         command += ["--file", str(report)]
+    else:
+        # All CVEs (not only the policy hits), not published to Wiz. The
+        # built-in audit-only policy exits 0, not the tenant's own policies
+        command = ["wizcli", "scan", "container-image", image]
+        command += ["--by-policy-hits", "DISABLED", "--no-publish"]
+        command += ["--policies", "Default vulnerabilities policy"]
+        command += ["--disabled-scanners"]
+        command += ["Secret,SensitiveData,SoftwareSupplyChain,Malware"]
+        command += ["--json-output-file", str(report)]
+        command += ["--no-color", "--no-style", "--no-telemetry"]
+        # Wiz servers take part in the scan - a hanging one must not stop
+        # the whole run (default timeout: 1 hour)
+        command += ["--timeout", "10m"]
     result = run(command)
     if result.returncode != 0:
         print(result.stdout + result.stderr, file=sys.stderr)
@@ -423,6 +482,11 @@ def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
         return trivy_cves(report_data)
     if scanner == "grype" and "matches" in report_data:
         return grype_cves(report_data)
+    if (
+        scanner == "wizcli"
+        and (report_data.get("status") or {}).get("state") == "SUCCESS"
+    ):
+        return wizcli_cves(report_data)
     print(f"  {scanner} wrote no valid report: {report}", file=sys.stderr)
     return None
 
@@ -508,7 +572,7 @@ def pull(image: str) -> bool:
     return result.returncode == 0
 
 
-def main() -> int:
+def main() -> int:  # pylint: disable=too-many-locals
     """Scan all images, optionally upload the results; exit 1 on failures."""
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -527,6 +591,9 @@ def main() -> int:
 
     rows: list[tuple[str, str, dict[str, int]]] = []
     failures: list[str] = []
+    # Missing Wiz credentials only skip wizcli - still fail the run in CI
+    if os.environ.get("CI") == "true" and "wizcli" not in info:
+        failures.append("wizcli (no Wiz credentials)")
     if table is not None:
         try:
             write_day(table, scanned_at)
@@ -545,7 +612,7 @@ def main() -> int:
         print(f"💡 Digest: {metadata['digest']}")
 
         with tempfile.TemporaryDirectory() as workdir:
-            for scanner in ("trivy", "grype"):
+            for scanner, scanner_details in info.items():
                 cves = scan(image.image, scanner, Path(workdir))
                 print(summary_line(scanner, cves))
                 if cves is None:
@@ -562,7 +629,7 @@ def main() -> int:
                         scan_items(
                             image,
                             scanner,
-                            {**info[scanner], **metadata},
+                            {**scanner_details, **metadata},
                             cves,
                             scanned_at,
                         ),
