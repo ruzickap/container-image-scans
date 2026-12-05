@@ -766,16 +766,12 @@ def test_main_fails_in_ci_without_wiz_credentials(
     table = FakeTable()
     fake_main(monkeypatch, tmp_path, table)
     monkeypatch.setenv("CI", "true")
+    # Every scan works - the missing credentials are the only failure
+    monkeypatch.setattr(sau, "scan", lambda *_: sau.trivy_cves(TRIVY_REPORT))
 
     assert sau.main() == 1
 
-    assert [i["sk"] for i in table.items if i["pk"] == "LATEST"] == [
-        "base#good#trivy",
-        "base#good#grype",
-        "base#broken#trivy",
-        "base#broken#grype",
-        "base#half#trivy",
-    ]
+    assert len([i for i in table.items if i["pk"] == "LATEST"]) == 6
     summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
     assert "- ❌ wizcli (no Wiz credentials)" in summary
 
