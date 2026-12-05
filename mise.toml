@@ -2,7 +2,7 @@
 bun = "1.4.5"
 grype = "0.122.1"
 trivy = "0.77.0"
-uv = "0.13.10"
+uv = "0.13.12"
 
 # ── Scanner tasks (Python via uv, scripts/scan_and_upload.py) ───
 
