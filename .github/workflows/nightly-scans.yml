@@ -31,6 +31,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # Before the credentials - mise and the tools it downloads do not see them
+      - name: Install the scanner tools via mise
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          install_args: grype trivy uv http:wizcli
+
       # Wiz CLI credentials of the Wiz service account, a Wiz failure skips
       # only the wizcli scans
       - name: Configure AWS credentials (Wiz service account)
@@ -67,11 +73,6 @@ jobs:
         with:
           role-to-assume: ${{ secrets.CONTAINER_IMAGE_SCANS_AWS_ROLE_TO_ASSUME }}
           aws-region: eu-central-1
-
-      - name: Install the scanner tools via mise
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
-        with:
-          install_args: grype trivy uv http:wizcli
 
       - name: Run scans and upload results
         run: mise run scan:upload

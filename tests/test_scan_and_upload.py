@@ -244,12 +244,25 @@ def test_wizcli_cves() -> None:
             "severity": "MEDIUM",
             "description": "",
             "url": "",
-            "package_name": "cpe:2.3:a:python:python",
+            "package_name": "python",
             "installed_version": "3.11",
             "fixed_version": "",
         },
     ]
     assert not sau.wizcli_cves({"result": None})
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("cpe:2.3:a:python:python", "python"),
+        ("cpe:2.3:a", "cpe:2.3:a"),
+        ("zlib", "zlib"),
+    ],
+)
+def test_wizcli_package(name: str, expected: str) -> None:
+    """CPEs become their product name, other names stay."""
+    assert sau.wizcli_package(name) == expected
 
 
 @pytest.mark.parametrize("content", ["", "not json", "[1, 2]"])
@@ -586,14 +599,16 @@ def test_scan_wizcli(
     def fake_run(command: list[str]) -> subprocess.CompletedProcess[str]:
         commands.append(command)
         (tmp_path / "wizcli.json").write_text(
-            '{"result": {}}', encoding="utf-8"
+            '{"status": {"state": "SUCCESS"}, "result": {}}', encoding="utf-8"
         )
         return subprocess.CompletedProcess(command, returncode, "", "")
 
     monkeypatch.setattr(sau, "run", fake_run)
 
     assert (sau.scan("alpine:latest", "wizcli", tmp_path) == []) is ok
-    assert {"--by-policy-hits", "DISABLED", "--no-publish"} <= set(commands[0])
+    assert {"--by-policy-hits", "DISABLED", "--no-publish", "--timeout"} <= (
+        set(commands[0])
+    )
 
 
 @pytest.mark.parametrize(
@@ -641,7 +656,8 @@ def test_scanner_info_wizcli_only_with_credentials(
         ("trivy", "not json", None),
         ("trivy", '{"matches": []}', None),
         ("grype", '{"SchemaVersion": 2}', None),
-        ("wizcli", '{"result": {}}', []),
+        ("wizcli", '{"status": {"state": "SUCCESS"}, "result": {}}', []),
+        ("wizcli", '{"status": {"state": "FAILED"}, "result": null}', None),
         ("wizcli", '{"matches": []}', None),
     ],
 )
@@ -694,6 +710,7 @@ def fake_main(
         return sau.trivy_cves(TRIVY_REPORT)
 
     monkeypatch.setenv("IMAGES_FILE", str(images_file))
+    monkeypatch.delenv("CI", raising=False)
     # Never the job summary of the CI run of these tests
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
     monkeypatch.setattr("sys.argv", ["scan_and_upload.py", "upload"])
@@ -740,6 +757,27 @@ def test_main_uploads_good_scans_and_reports_failures(
     assert "- ❌ broken:latest (pull)" in summary
     assert "- ❌ good:latest (grype upload)" in summary
     assert "- ❌ half:latest (grype)" in summary
+
+
+def test_main_fails_in_ci_without_wiz_credentials(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """In CI, missing Wiz credentials fail the run - the scans still run."""
+    table = FakeTable()
+    fake_main(monkeypatch, tmp_path, table)
+    monkeypatch.setenv("CI", "true")
+
+    assert sau.main() == 1
+
+    assert [i["sk"] for i in table.items if i["pk"] == "LATEST"] == [
+        "base#good#trivy",
+        "base#good#grype",
+        "base#broken#trivy",
+        "base#broken#grype",
+        "base#half#trivy",
+    ]
+    summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert "- ❌ wizcli (no Wiz credentials)" in summary
 
 
 def test_main_stops_when_a_database_update_fails(
