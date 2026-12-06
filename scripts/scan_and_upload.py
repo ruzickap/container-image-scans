@@ -447,7 +447,8 @@ def scanner_info() -> dict[str, dict[str, str]]:
 def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
     """Scan one image with one scanner (None when the scan failed).
 
-    The scanners exit 0 when they find CVEs - a non-zero exit is a failure.
+    The scanners exit 0 when they find CVEs (wizcli 4 when they fail its
+    policy) - any other non-zero exit is a failure.
     A missing or invalid report is a failure too, not "0 CVEs": every trivy
     report has "SchemaVersion", every grype report "matches" (also empty), a
     wizcli report has "status": {"state": "SUCCESS"}.
@@ -461,8 +462,8 @@ def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
         command = ["grype", image, "--by-cve", "--output", "json"]
         command += ["--file", str(report)]
     else:
-        # All CVEs (not only the policy hits), not published to Wiz. The
-        # built-in audit-only policy exits 0, not the tenant's own policies
+        # All CVEs (not only the policy hits), not published to Wiz, with
+        # the built-in policy instead of the tenant's own policies
         command = ["wizcli", "scan", "container-image", image]
         command += ["--by-policy-hits", "DISABLED", "--no-publish"]
         command += ["--policies", "Default vulnerabilities policy"]
@@ -474,7 +475,8 @@ def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
         # the whole run (default timeout: 1 hour)
         command += ["--timeout", "10m"]
     result = run(command)
-    if result.returncode != 0:
+    # wizcli exit 4: the scan finished, but its CVEs failed the policy
+    if result.returncode not in ((0, 4) if scanner == "wizcli" else (0,)):
         print(result.stdout + result.stderr, file=sys.stderr)
         return None
     report_data = read_report(report)
