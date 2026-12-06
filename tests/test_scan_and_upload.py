@@ -588,12 +588,12 @@ def test_scan_skips_secret_scanning_and_db_updates(
 
 
 @pytest.mark.parametrize(
-    ("returncode", "ok"), [(0, True), (4, False), (1, False)]
+    ("returncode", "ok"), [(0, True), (4, True), (1, False)]
 )
 def test_scan_wizcli(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, returncode: int, ok: bool
 ) -> None:
-    """wizcli: all CVEs, built-in policy, no publishing, exit 0 only."""
+    """wizcli: all CVEs, built-in policy, no publishing, exit 0 or 4."""
     commands: list[list[str]] = []
 
     def fake_run(command: list[str]) -> subprocess.CompletedProcess[str]:
