@@ -2,7 +2,7 @@
 bun = "1.4.5"
 grype = "0.122.1"
 trivy = "0.77.0"
-uv = "0.13.12"
+uv = "0.13.13"
 
 # Wiz CLI - scans only with WIZ_CLIENT_ID / WIZ_CLIENT_SECRET set
 [tools."http:wizcli"]
