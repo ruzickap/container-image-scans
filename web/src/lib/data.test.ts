@@ -307,7 +307,11 @@ describe("data", () => {
   });
 
   it("capitalizes scanner names", () => {
-    expect(["trivy", "grype"].map(scannerName)).toEqual(["Trivy", "Grype"]);
+    expect(["trivy", "grype", "wizcli"].map(scannerName)).toEqual([
+      "Trivy",
+      "Grype",
+      "WizCLI",
+    ]);
   });
 
   it("pins pull references to the digest", () => {

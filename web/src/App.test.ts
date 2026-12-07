@@ -386,7 +386,7 @@ describe("App", () => {
 
     expect(
       await screen.findByText(
-        "solid = Aikido · dashed = Grype · dotted = Trivy · dash-dot = Wizcli",
+        "solid = Aikido · dashed = Grype · dotted = Trivy · dash-dot = WizCLI",
       ),
     ).toBeInTheDocument();
   });
