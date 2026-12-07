@@ -345,9 +345,9 @@ export function sameImage(scans: History[]): boolean {
   return new Set(scans.map((s) => s.image_digest)).size <= 1;
 }
 
-// Display name of a scanner: "trivy" -> "Trivy"
+// Display name of a scanner: "trivy" -> "Trivy", "wizcli" -> "WizCLI"
 export const scannerName = (name: string): string =>
-  name.charAt(0).toUpperCase() + name.slice(1);
+  name === "wizcli" ? "WizCLI" : name.charAt(0).toUpperCase() + name.slice(1);
 
 export function shortDigest(digest: string): string {
   return digest.startsWith("sha256:") ? digest.slice(7, 19) : digest;
