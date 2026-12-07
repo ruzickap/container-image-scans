@@ -41,8 +41,8 @@
     range: number;
   } = $props();
 
-  // Line style of every scanner: solid, dashed, dotted
-  const DASHES = [undefined, "6 4", "2 3"];
+  // Line style of every scanner: solid, dashed, dotted, dash-dot
+  const DASHES = [undefined, "6 4", "2 3", "8 3 2 3"];
 
   let groupScans = $derived(scans.filter((s) => s.group === group));
   // Images of the group with the latest scan of every scanner, fewest CVEs first
@@ -103,7 +103,7 @@
         <h2>Total CVEs per image</h2>
         <span class="muted">
           {#each scanners as scanner, i (scanner)}
-            {i ? " · " : ""}{["solid", "dashed", "dotted"][i]} = {scannerName(scanner)}
+            {i ? " · " : ""}{["solid", "dashed", "dotted", "dash-dot"][i]} = {scannerName(scanner)}
           {/each}
         </span>
       </div>

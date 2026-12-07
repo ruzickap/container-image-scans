@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scan the container images listed in images.yml with trivy and grype.
+"""Scan the container images listed in images.yml with trivy, grype & co.
 
 "scan" prints a CVE summary, "upload" also stores the results in the
 DynamoDB table read by the dashboard (web/).
@@ -13,6 +13,8 @@ variables:
   GITHUB_STEP_SUMMARY  Markdown summary file (set by GitHub Actions)
   WIZ_CLIENT_ID / WIZ_CLIENT_SECRET  Wiz service account - also scan with
                   Wiz CLI (wizcli)
+  AIKIDO_API_KEY  Aikido Local Scanner token - also scan with Aikido (its
+                  Docker image, needs the Docker socket)
 """
 
 import argparse
@@ -40,6 +42,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
 # DynamoDB TTL deletes the items (for free) two years after the scan
 TTL_SECONDS = 2 * 365 * 24 * 60 * 60
+AIKIDO_IMAGE = "aikidosecurity/local-scanner:latest"
 
 CVE = dict[str, str]
 
@@ -161,6 +164,29 @@ def wizcli_cves(report: dict[str, Any]) -> list[CVE]:
         for section in ("osPackages", "libraries", "cpes")
         for package in result.get(section) or []
         for vuln in package.get("vulnerabilities") or []
+    )
+
+
+def aikido_cves(report: dict[str, Any]) -> list[CVE]:
+    """Map an `aikido-local-scanner ephemeral-image-scan` report.
+
+    Its description is only "<CVE> in <package>" - not stored, the
+    dashboard shows the description of another scanner.
+    shortcut: Aikido has own package names (libc, not libc6 / libc-bin),
+    its rows do not merge with the other scanners - no general mapping.
+    """
+    return unique(
+        {
+            "cve_id": finding["cve_id"],
+            "severity": normalize_severity(finding.get("severity")),
+            "description": "",
+            "url": f"https://intel.aikido.dev/cve/{finding['cve_id']}",
+            "package_name": finding.get("package_name") or "",
+            "installed_version": finding.get("installed_version") or "",
+            "fixed_version": ", ".join(finding.get("fix_versions") or []),
+        }
+        for finding in report.get("findings") or []
+        if finding.get("cve_id")
     )
 
 
@@ -421,7 +447,8 @@ def scanner_info() -> dict[str, dict[str, str]]:
     """Versions and vulnerability database dates of the scanners.
 
     wizcli (no local database) runs only with Wiz credentials in the
-    WIZ_CLIENT_ID / WIZ_CLIENT_SECRET environment variables.
+    WIZ_CLIENT_ID / WIZ_CLIENT_SECRET environment variables, aikido (no
+    local database) only with AIKIDO_API_KEY.
     """
     trivy = json.loads(run(["trivy", "version", "--format", "json"]).stdout)
     grype = json.loads(run(["grype", "version", "-o", "json"]).stdout)
@@ -441,6 +468,13 @@ def scanner_info() -> dict[str, dict[str, str]]:
         wizcli = run(["wizcli", "version"])
         found = re.search(r"Wiz CLI v(\S+),", wizcli.stdout + wizcli.stderr)
         info["wizcli"] = {"version": found[1] if found else "", "db": ""}
+    if os.environ.get("AIKIDO_API_KEY"):
+        # Pulls the latest scanner image once per run, prints e.g. "1.0.166"
+        aikido = run(
+            ["docker", "run", "--rm", "--pull", "always", AIKIDO_IMAGE]
+            + ["--version"]
+        )
+        info["aikido"] = {"version": aikido.stdout.strip(), "db": ""}
     return info
 
 
@@ -451,7 +485,8 @@ def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
     policy) - any other non-zero exit is a failure.
     A missing or invalid report is a failure too, not "0 CVEs": every trivy
     report has "SchemaVersion", every grype report "matches" (also empty), a
-    wizcli report has "status": {"state": "SUCCESS"}.
+    wizcli report has "status": {"state": "SUCCESS"}, an aikido report
+    "findings".
     """
     report = workdir / f"{scanner}.json"
     if scanner == "trivy":
@@ -461,7 +496,7 @@ def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
     elif scanner == "grype":
         command = ["grype", image, "--by-cve", "--output", "json"]
         command += ["--file", str(report)]
-    else:
+    elif scanner == "wizcli":
         # All CVEs (not only the policy hits), not published to Wiz, with
         # the built-in policy instead of the tenant's own policies
         command = ["wizcli", "scan", "container-image", image]
@@ -474,6 +509,17 @@ def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
         # Wiz servers take part in the scan - a hanging one must not stop
         # the whole run (default timeout: 1 hour)
         command += ["--timeout", "10m"]
+    else:
+        # The scanner image reads the pulled image via the Docker socket,
+        # the API key comes from the environment (not the command line)
+        command = ["docker", "run", "--rm", "--env", "AIKIDO_API_KEY"]
+        command += ["--volume", "/var/run/docker.sock:/var/run/docker.sock"]
+        command += ["--volume", f"{workdir}:/out", AIKIDO_IMAGE]
+        # All CVEs (also without a fix), not stored in Aikido
+        command += ["ephemeral-image-scan", image, "--include-unfixed"]
+        command += ["--result-output", f"/out/{report.name}"]
+        # Aikido servers take part in the scan (default timeout: 15 min)
+        command += ["--disable-telemetry", "--scan-timeout", "600000"]
     result = run(command)
     # wizcli exit 4: the scan finished, but its CVEs failed the policy
     if result.returncode not in ((0, 4) if scanner == "wizcli" else (0,)):
@@ -489,6 +535,8 @@ def scan(image: str, scanner: str, workdir: Path) -> list[CVE] | None:
         and (report_data.get("status") or {}).get("state") == "SUCCESS"
     ):
         return wizcli_cves(report_data)
+    if scanner == "aikido" and "findings" in report_data:
+        return aikido_cves(report_data)
     print(f"  {scanner} wrote no valid report: {report}", file=sys.stderr)
     return None
 
@@ -593,9 +641,13 @@ def main() -> int:  # pylint: disable=too-many-locals
 
     rows: list[tuple[str, str, dict[str, int]]] = []
     failures: list[str] = []
-    # Missing Wiz credentials only skip wizcli - still fail the run in CI
-    if os.environ.get("CI") == "true" and "wizcli" not in info:
-        failures.append("wizcli (no Wiz credentials)")
+    # Missing credentials only skip their scanner - still fail the run in CI
+    for scanner, secret in (
+        ("wizcli", "Wiz credentials"),
+        ("aikido", "AIKIDO_API_KEY"),
+    ):
+        if os.environ.get("CI") == "true" and scanner not in info:
+            failures.append(f"{scanner} (no {secret})")
     if table is not None:
         try:
             write_day(table, scanned_at)

@@ -374,6 +374,23 @@ describe("App", () => {
     expect(chart).toHaveAccessibleName(/1 series/);
   });
 
+  it("gives each of the four scanners its own line style", async () => {
+    location.hash = "#/compare/python";
+    data({
+      LATEST: ["aikido", "grype", "trivy", "wizcli"].map((scanner) =>
+        scan("python", "docker", scanner),
+      ),
+      "HISTORY#python": [],
+    });
+    render(App);
+
+    expect(
+      await screen.findByText(
+        "solid = Aikido · dashed = Grype · dotted = Trivy · dash-dot = Wizcli",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("shares one image cell between the scanner rows of an image", async () => {
     location.hash = "#/compare/python";
     data({
