@@ -75,4 +75,6 @@ jobs:
           aws-region: eu-central-1
 
       - name: Run scans and upload results
+        env:
+          AIKIDO_API_KEY: ${{ secrets.AIKIDO_API_KEY }}
         run: mise run scan:upload

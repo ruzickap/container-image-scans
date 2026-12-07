@@ -3,8 +3,10 @@
 ![Vibe coded](https://img.shields.io/badge/vibe_coded-AI-blueviolet)
 
 Compare CVE findings across container images using
-[trivy](https://trivy.dev/), [grype](https://github.com/anchore/grype)
-and [Wiz CLI](https://docs.wiz.io/docs/use-wiz-cli) scanners. Results are stored in [Amazon DynamoDB](https://aws.amazon.com/dynamodb/)
+[trivy](https://trivy.dev/), [grype](https://github.com/anchore/grype),
+[Wiz CLI](https://docs.wiz.io/docs/use-wiz-cli) and
+[Aikido Local Scanner](https://help.aikido.dev/code-scanning/local-code-scanning)
+scanners. Results are stored in [Amazon DynamoDB](https://aws.amazon.com/dynamodb/)
 and shown by a dashboard (Vite + Svelte) on GitHub Pages:
 `https://ruzickap.github.io/container-image-scans/`.
 
@@ -30,6 +32,7 @@ flowchart LR
   TRIVY["trivy"]
   GRYPE["grype"]
   WIZCLI["wizcli"]
+  AIKIDO["aikido"]
   DB[("DynamoDB container-image-scans")]
   COGNITO["Cognito identity pool (guest)"]
   WEB["Dashboard (GitHub Pages)"]
@@ -37,6 +40,7 @@ flowchart LR
   GHA --> TRIVY
   GHA --> GRYPE
   GHA --> WIZCLI
+  GHA --> AIKIDO
   GHA -- "BatchWriteItem" --> DB
   WEB -- "guest credentials" --> COGNITO
   WEB -- "Query" --> DB
@@ -187,8 +191,9 @@ the scan.
   stay until the TTL deletes them
 - Severity, package, and versions are the scanner's own values (from its
   JSON report: `trivy --format json`, `grype --by-cve -o json`,
-  `wizcli scan container-image --json-output-file`), one entry per CVE and
-  package - so the scanner counts are comparable
+  `wizcli scan container-image --json-output-file`,
+  `aikido-local-scanner ephemeral-image-scan --result-output`), one entry
+  per CVE and package - so the scanner counts are comparable
 - wizcli scans only with a Wiz service account (`WIZ_CLIENT_ID` /
   `WIZ_CLIENT_SECRET`), reports all CVEs (`--by-policy-hits DISABLED`),
   uses only the built-in `Default vulnerabilities policy` (`--policies`,
@@ -198,6 +203,17 @@ the scan.
   CPE names become the product (`cpe:2.3:a:python:python` -> `python`)
   and a scan times out after 10 minutes. In CI, missing Wiz credentials
   fail the run at the end (the other scans are still uploaded)
+- aikido scans only with an Aikido Local Scanner token (`AIKIDO_API_KEY`)
+  and runs as Docker image (`aikidosecurity/local-scanner:latest`, pulled
+  once per run) reading the pulled image via the Docker socket. It reports
+  all CVEs (`--include-unfixed`), the scans are not stored in Aikido
+  (`ephemeral-image-scan`) and time out after 10 minutes. Its descriptions
+  (only `<CVE> in <package>`) are not stored, every CVE links to
+  `https://intel.aikido.dev/cve/<ID>` (also its own `AIKIDO-...` IDs).
+  Aikido uses its own package names (e.g. `libc`, where trivy and grype
+  report `libc6` / `libc-bin`) - such CVEs are not merged with the other
+  scanners and count as "found only by" Aikido and the others. In CI, a
+  missing token fails the run at the end
 - A failed pull, scanner run, or upload is skipped - the dashboard keeps
   the previous result. The other images are still scanned, the run fails
   at the end
@@ -281,8 +297,9 @@ credentials, DynamoDB Local accepts any).
   Actions secret via OIDC, parameters `<WIZ_SSM_PATH>/client-id` and
   `<WIZ_SSM_PATH>/client-secret` from the `WIZ_SSM_PATH` secret). A
   failure there skips the wizcli scans (the run fails at the end)
+- Passes the `AIKIDO_API_KEY` Actions secret to the aikido scans
 - Installs trivy, grype, wizcli, and uv via mise (uv installs Python and
-  the scanner dependencies)
+  the scanner dependencies), aikido runs as Docker image
 - Pulls each image, scans it with all scanners, writes the results to
   DynamoDB (`mise run scan:upload`), and removes the image to free the
   runner disk (CI only)
@@ -340,7 +357,7 @@ container-image-scans/
 |       +-- commit-check.yml          # Commit message validation
 |       +-- deploy-web.yml            # Deploy dashboard to GH Pages
 |       +-- mega-linter.yml           # Comprehensive linting + security
-|       +-- nightly-scans.yml         # Nightly trivy + grype + wizcli scans
+|       +-- nightly-scans.yml         # Nightly trivy + grype + wizcli + aikido scans
 |       +-- pr-size-labeler.yml       # Auto-label PRs by size
 |       +-- pr-slack-notification.yml # Slack notifications for PRs
 |       +-- release-please.yml        # Automated releases

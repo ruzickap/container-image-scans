@@ -5,8 +5,10 @@ Guidance for AI agents working on **container-image-scans**.
 ## What this repo is
 
 Nightly job that scans container images (listed in `images.yml`) with
-**trivy**, **grype** and **Wiz CLI** (`wizcli`, only with
-`WIZ_CLIENT_ID` / `WIZ_CLIENT_SECRET`), then stores the extracted CVEs in **Amazon
+**trivy**, **grype**, **Wiz CLI** (`wizcli`, only with
+`WIZ_CLIENT_ID` / `WIZ_CLIENT_SECRET`) and **Aikido Local Scanner**
+(`aikido`, Docker image, only with `AIKIDO_API_KEY`), then stores the
+extracted CVEs in **Amazon
 DynamoDB**. A dashboard (`web/`, Vite + Svelte, GitHub Pages) reads them
 directly from the browser with **Cognito guest credentials** - there is
 no backend.
@@ -27,8 +29,9 @@ Components: `scripts/scan_and_upload.py` (scanner + uploader, Python), `web/`
 - **Items are max. 400 KB** - do not store the full scanner reports.
 - **Scanner results come from their JSON reports** (`trivy --format json`,
   `grype --by-cve -o json`, `wizcli scan container-image
-  --json-output-file`), mapped by `trivy_cves()` / `grype_cves()` /
-  `wizcli_cves()` - do not parse the free-text messages.
+  --json-output-file`, `aikido-local-scanner ephemeral-image-scan
+  --result-output`), mapped by `trivy_cves()` / `grype_cves()` /
+  `wizcli_cves()` / `aikido_cves()` - do not parse the free-text messages.
 - **Everything in the table is public** (the identity pool ID is in
   `web/src/lib/dynamodb.ts`). Store only public scan data.
 - **JavaScript / TypeScript style is Prettier, not standard.**

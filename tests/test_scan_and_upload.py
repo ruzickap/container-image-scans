@@ -114,6 +114,37 @@ WIZCLI_REPORT = {
     },
 }
 
+AIKIDO_REPORT = {
+    "image_name": "alpine",
+    "findings": [
+        {
+            "type": "open_source",
+            "severity": "High",
+            "package_name": "openssl",
+            "installed_version": "1.1",
+            "fix_versions": ["1.2", "3.0"],
+            "cve_id": "CVE-6",
+            "file": "/var/lib/dpkg/status.d/libssl1.1",
+            "description": "CVE-6 in openssl",
+        },
+        # Same CVE + package in another file
+        {
+            "severity": "High",
+            "package_name": "openssl",
+            "cve_id": "CVE-6",
+            "file": "/var/lib/dpkg/status.d/openssl",
+        },
+        {
+            "severity": "Low",
+            "package_name": "nodejs",
+            "installed_version": "18",
+            "fix_versions": [],
+            "cve_id": "AIKIDO-2026-1",
+        },
+        {"type": "no_cve", "severity": "High"},
+    ],
+}
+
 
 def test_load_images(tmp_path: Path) -> None:
     """Groups, vendors and descriptions are read in file order."""
@@ -250,6 +281,31 @@ def test_wizcli_cves() -> None:
         },
     ]
     assert not sau.wizcli_cves({"result": None})
+
+
+def test_aikido_cves() -> None:
+    """One entry per CVE + package, no description, findings need an ID."""
+    assert sau.aikido_cves(AIKIDO_REPORT) == [
+        {
+            "cve_id": "AIKIDO-2026-1",
+            "severity": "LOW",
+            "description": "",
+            "url": "https://intel.aikido.dev/cve/AIKIDO-2026-1",
+            "package_name": "nodejs",
+            "installed_version": "18",
+            "fixed_version": "",
+        },
+        {
+            "cve_id": "CVE-6",
+            "severity": "HIGH",
+            "description": "",
+            "url": "https://intel.aikido.dev/cve/CVE-6",
+            "package_name": "openssl",
+            "installed_version": "1.1",
+            "fixed_version": "1.2, 3.0",
+        },
+    ]
+    assert not sau.aikido_cves({"findings": None})
 
 
 @pytest.mark.parametrize(
@@ -612,20 +668,48 @@ def test_scan_wizcli(
     assert "Default vulnerabilities policy" in commands[0]
 
 
+def test_scan_aikido(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """aikido: Docker image, all CVEs, API key not on the command line."""
+    commands: list[list[str]] = []
+
+    def fake_run(command: list[str]) -> subprocess.CompletedProcess[str]:
+        commands.append(command)
+        (tmp_path / "aikido.json").write_text(
+            '{"findings": []}', encoding="utf-8"
+        )
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(sau, "run", fake_run)
+
+    assert sau.scan("alpine:latest", "aikido", tmp_path) == []
+    command = commands[0]
+    assert command[:3] == ["docker", "run", "--rm"]
+    assert command[command.index("--env") + 1] == "AIKIDO_API_KEY"
+    assert f"{tmp_path}:/out" in command
+    start = command.index(sau.AIKIDO_IMAGE) + 1
+    assert command[start:][:3] == [
+        "ephemeral-image-scan",
+        "alpine:latest",
+        "--include-unfixed",
+    ]
+    assert "/out/aikido.json" in command
+
+
 @pytest.mark.parametrize(
     ("credentials", "scanners"),
     [
-        (True, ["trivy", "grype", "wizcli"]),
+        (True, ["trivy", "grype", "wizcli", "aikido"]),
         (False, ["trivy", "grype"]),
     ],
 )
-def test_scanner_info_wizcli_only_with_credentials(
+def test_scanner_info_only_with_credentials(
     monkeypatch: pytest.MonkeyPatch, credentials: bool, scanners: list[str]
 ) -> None:
-    """wizcli scans only with Wiz credentials, its version is from stderr."""
+    """wizcli / aikido scan only with credentials (wizcli version: stderr)."""
     outputs = {
         "trivy": '{"Version": "0.77.0"}',
         "grype": '{"version": "0.122.1", "built": "2026-12-05"}',
+        "docker": "1.0.166\n",
     }
 
     def fake_run(command: list[str]) -> subprocess.CompletedProcess[str]:
@@ -636,14 +720,17 @@ def test_scanner_info_wizcli_only_with_credentials(
     monkeypatch.setattr(sau, "run", fake_run)
     monkeypatch.delenv("WIZ_CLIENT_ID", raising=False)
     monkeypatch.delenv("WIZ_CLIENT_SECRET", raising=False)
+    monkeypatch.delenv("AIKIDO_API_KEY", raising=False)
     if credentials:
         monkeypatch.setenv("WIZ_CLIENT_ID", "id")
         monkeypatch.setenv("WIZ_CLIENT_SECRET", "secret")
+        monkeypatch.setenv("AIKIDO_API_KEY", "key")
 
     info = sau.scanner_info()
     assert list(info) == scanners
     if credentials:
         assert info["wizcli"] == {"version": "1.87.0-31b5fd6", "db": ""}
+        assert info["aikido"] == {"version": "1.0.166", "db": ""}
 
 
 @pytest.mark.parametrize(
@@ -660,6 +747,9 @@ def test_scanner_info_wizcli_only_with_credentials(
         ("wizcli", '{"status": {"state": "SUCCESS"}, "result": {}}', []),
         ("wizcli", '{"status": {"state": "FAILED"}, "result": null}', None),
         ("wizcli", '{"matches": []}', None),
+        ("aikido", '{"findings": []}', []),
+        ("aikido", '{"matches": []}', None),
+        ("aikido", None, None),
     ],
 )
 def test_scan_rejects_invalid_reports(
@@ -760,10 +850,10 @@ def test_main_uploads_good_scans_and_reports_failures(
     assert "- ❌ half:latest (grype)" in summary
 
 
-def test_main_fails_in_ci_without_wiz_credentials(
+def test_main_fails_in_ci_without_credentials(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """In CI, missing Wiz credentials fail the run - the scans still run."""
+    """In CI, missing Wiz / Aikido credentials fail the run, scans run."""
     table = FakeTable()
     fake_main(monkeypatch, tmp_path, table)
     monkeypatch.setenv("CI", "true")
@@ -775,6 +865,7 @@ def test_main_fails_in_ci_without_wiz_credentials(
     assert len([i for i in table.items if i["pk"] == "LATEST"]) == 6
     summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
     assert "- ❌ wizcli (no Wiz credentials)" in summary
+    assert "- ❌ aikido (no AIKIDO_API_KEY)" in summary
 
 
 def test_main_stops_when_a_database_update_fails(
