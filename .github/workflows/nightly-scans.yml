@@ -19,8 +19,9 @@ jobs:
   nightly-scans:
     name: Scan container images
     runs-on: ubuntu-26.04-arm
-    # Max. 1 hour - the OIDC credentials (default session) are valid 1 hour
-    timeout-minutes: 60
+    # Max. 3 hours - the AWS credentials (role-duration-seconds) are valid
+    # 3 hours, the aikido scans alone can take more than 1 hour
+    timeout-minutes: 180
     permissions:
       contents: read # Required to checkout repository.
       id-token: write # Required to assume AWS role via OIDC.
@@ -73,8 +74,12 @@ jobs:
         with:
           role-to-assume: ${{ secrets.CONTAINER_IMAGE_SCANS_AWS_ROLE_TO_ASSUME }}
           aws-region: eu-central-1
+          # Needs max_session_duration >= 10800 on the IAM role
+          role-duration-seconds: 10800
 
       - name: Run scans and upload results
         env:
           AIKIDO_API_KEY: ${{ secrets.AIKIDO_API_KEY }}
+          # Show the progress live (a timed out job loses buffered output)
+          PYTHONUNBUFFERED: "1"
         run: mise run scan:upload
