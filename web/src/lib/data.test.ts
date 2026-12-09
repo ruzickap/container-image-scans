@@ -340,5 +340,10 @@ describe("data", () => {
       tab: "raw",
       day: "2026-11-24",
     });
+    expect(parseRoute(href("compare", "python", "2026-11-24"))).toEqual({
+      tab: "compare",
+      group: "python",
+      day: "2026-11-24",
+    });
   });
 });

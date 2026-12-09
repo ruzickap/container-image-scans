@@ -13,6 +13,7 @@
     href,
     message,
     shortDigest,
+    withLatest,
     barSeries,
       scannerName,
   } from "../lib/data";
@@ -23,6 +24,7 @@
     type Scan,
   } from "../lib/dynamodb";
   import { loadHistory } from "../lib/history";
+  import DayPicker from "./DayPicker.svelte";
   import GroupChips from "./GroupChips.svelte";
   import ImageLink from "./ImageLink.svelte";
   import LineChart from "./LineChart.svelte";
@@ -33,11 +35,14 @@
     scans,
     group,
     groups,
+    day: selectedDay,
     range,
   }: {
     scans: Scan[];
     group: string;
     groups: string[];
+    // Day of the scan table (YYYY-MM-DD), default: the latest scans
+    day?: string;
     range: number;
   } = $props();
 
@@ -49,18 +54,27 @@
   let images = $derived(byImage(groupScans));
   let scanners = $derived([...new Set(scans.map((s) => s.scanner))].sort());
   // Table rows: every scan, the first of an image gets the image cell (rowspan)
-  let rows = $derived(
-    images.flatMap((image, index) =>
+  const toRows = <T extends History>(list: { vendor: string; scans: T[] }[]) =>
+    list.flatMap((image) =>
       image.scans.map((scan, j) => ({
         scan,
-        index,
+        // Color of the image, the same as in the charts
+        index: images.findIndex((i) => i.vendor === image.vendor),
         span: j ? 0 : image.scans.length,
       })),
-    ),
-  );
+    );
+  let rows = $derived(toRows(images));
   let from = $derived(daysAgo(range));
   let history = $derived(
     loadHistory(group, from, groupScans),
+  );
+  // Scans of the picked day: from the loaded range, an older day by one query
+  let dayHistory = $derived(
+    selectedDay && selectedDay < from
+      ? load<History>(`HISTORY#${group}`, [selectedDay, `${selectedDay}~`]).then(
+          (items) => withLatest(items, groupScans, selectedDay),
+        )
+      : history,
   );
   let lifecycles = $derived(
     Promise.all(
@@ -69,13 +83,26 @@
   );
 
   // Daily scans of one image by one scanner
-  const days = (items: History[], scan: Scan) =>
+  const days = (items: History[], scan: History) =>
     daily(
       items.filter(
         (h) => h.vendor === scan.vendor && h.scanner === scan.scanner,
       ),
     );
+  // Last scan of the day of every image and scanner
+  const scansOn = (items: History[], when: string) =>
+    toRows(
+      byImage(
+        groupScans
+          .map((scan) =>
+            days(items, scan).find((h) => day(h.scanned_at) === when),
+          )
+          .filter((h): h is History => h !== undefined),
+      ),
+    );
   const fmt = (days?: number) => (days === undefined ? "-" : `${days} d`);
+  const showDay = (value: string) =>
+    (location.hash = href("compare", group, value));
 </script>
 
 <section class="stack">
@@ -124,11 +151,58 @@
       />
     </article>
 
+    {@const scanDays = [
+      ...new Set(
+        groupScans.flatMap((scan) =>
+          days(items, scan).map((h) => day(h.scanned_at)),
+        ),
+      ),
+    ]
+      .sort()
+      .reverse()}
+    {#await dayHistory}
+      <p class="status" role="status">Loading scans ...</p>
+    {:then dayItems}
+    {@const tableRows = selectedDay ? scansOn(dayItems, selectedDay) : rows}
+    <!-- A loaded day older than the range is a picker option too -->
+    {@const pickerDays =
+      selectedDay && tableRows.length && !scanDays.includes(selectedDay)
+        ? [...scanDays, selectedDay].sort().reverse()
+        : scanDays}
     <article class="card">
       <div class="card-head">
-        <h2>Latest scan</h2>
-        <span class="muted">Δ = change of the total in {range} days</span>
+        <h2>
+          {selectedDay ? "Scan of" : "Latest scan"}
+          <span class="muted small"
+            >{formatDate(
+              tableRows.reduce(
+                (at, row) => (row.scan.scanned_at > at ? row.scan.scanned_at : at),
+                "",
+              ) || selectedDay,
+            )}</span
+          >
+        </h2>
+        {#if pickerDays.length}
+          <div class="days">
+            <DayPicker
+              days={pickerDays}
+              selected={selectedDay ?? pickerDays[0]}
+              link={(value) => href("compare", group, value)}
+            />
+            {#if selectedDay}
+              <a class="chip" href={href("compare", group)}>Latest</a>
+            {/if}
+          </div>
+        {/if}
+        {#if !selectedDay}
+          <span class="muted">Δ = change of the total in {range} days</span>
+        {/if}
       </div>
+      {#if !tableRows.length}
+        <p class="muted" role="status">
+          No scans on {formatDate(selectedDay)}.
+        </p>
+      {:else}
       <div class="table-wrap">
         <table>
           <thead>
@@ -153,22 +227,18 @@
                   text="CVEs with a fixed package version available"
                 />
               </th>
-              <th class="num">
-                <HeaderTip
-                  label="Δ"
-                  text="Change of the total CVEs since the first scan in the selected range"
-                />
-              </th>
-              <th>
-                <HeaderTip
-                  label="Scanned"
-                  text="Time of the latest scan"
-                />
-              </th>
+              {#if !selectedDay}
+                <th class="num">
+                  <HeaderTip
+                    label="Δ"
+                    text="Change of the total CVEs since the first scan in the selected range"
+                  />
+                </th>
+              {/if}
             </tr>
           </thead>
           <tbody>
-            {#each rows as row (row.scan.sk)}
+            {#each tableRows as row (row.scan.sk)}
               {@const scan = row.scan}
               {@const list = days(items, scan)}
               {@const delta = list.length ? scan.cve_total - list[0].cve_total : 0}
@@ -177,19 +247,24 @@
                   <td><SeverityCounts counts={counts(scan)} /></td>
                   <td class="num"><b>{scan.cve_total}</b></td>
                   <td class="num">{scan.cve_fixable ?? "-"}</td>
-                  <td
-                    class="num"
-                    class:delta-up={delta > 0}
-                    class:delta-down={delta < 0}
-                    >{delta > 0 ? "+" : ""}{delta}</td
-                  >
-                  <td>{formatDate(scan.scanned_at)}</td>
+                  {#if !selectedDay}
+                    <td
+                      class="num"
+                      class:delta-up={delta > 0}
+                      class:delta-down={delta < 0}
+                      >{delta > 0 ? "+" : ""}{delta}</td
+                    >
+                  {/if}
                 </tr>
             {/each}
           </tbody>
         </table>
       </div>
+      {/if}
     </article>
+    {:catch error}
+      <p class="error" role="status">Error: {message(error)}</p>
+    {/await}
 
     <div class="grid charts">
       {#each images as image, i (image.vendor)}
@@ -205,6 +280,8 @@
             title="{image.vendor} CVEs by severity"
             {max}
             height={260}
+            selected={selectedDay ?? scanDays[0]}
+            onselect={showDay}
             series={barSeries(
               image.scans,
               image.scans.map((scan) => days(items, scan)),
@@ -293,7 +370,15 @@
 </section>
 
 <!-- Image cell shared by the scanner rows of one image (rowspan) -->
-{#snippet rowStart({ scan, index, span }: (typeof rows)[number])}
+{#snippet rowStart({
+  scan,
+  index,
+  span,
+}: {
+  scan: History;
+  index: number;
+  span: number;
+})}
   {#if span}
     <td rowspan={span}>
       <a href={href("image", group, scan.vendor)}>
@@ -336,6 +421,12 @@
 
   .small {
     font-size: 0.75rem;
+  }
+
+  .days {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
   }
 
   /* Scanner rows of one image share the image cell - a line only between images */

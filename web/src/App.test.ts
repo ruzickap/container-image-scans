@@ -168,8 +168,16 @@ describe("App", () => {
           cve_id: "CVE-9",
           severity: "MEDIUM",
           package_name: "old",
+          first_seen: "2026-11-13T00:00:00Z",
+          fix_seen: "2026-11-14T00:00:00Z",
+          removed_at: "2026-11-20T00:00:00Z",
+        } as Lifecycle,
+        // Removed by an earlier scan: not shown
+        {
+          sk: "CVE-8#pkg",
+          cve_id: "CVE-8",
+          package_name: "old",
           first_seen: "2026-11-01T00:00:00Z",
-          fix_seen: "2026-11-02T00:00:00Z",
           removed_at: "2026-11-08T00:00:00Z",
         } as Lifecycle,
       ],
@@ -202,7 +210,7 @@ describe("App", () => {
 
     // Removed CVE: 7 days in the image, 6 days from the fix
     expect(rows(removed, 0, 1)).toEqual([["CVE-9"]]);
-    expect(rows(removed, 7, 2)).toEqual([["7", "6"]]);
+    expect(rows(removed, 6, 2)).toEqual([["7", "6"]]);
   });
 
   it("shows only the last selected image when an earlier answer comes later", async () => {
@@ -351,7 +359,7 @@ describe("App", () => {
     render(App);
 
     expect(
-      await screen.findByRole("heading", { name: "Latest scan" }),
+      await screen.findByRole("heading", { name: /^Latest scan/ }),
     ).toBeInTheDocument();
     expect(load).toHaveBeenCalledWith("HISTORY#python", [
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
@@ -372,6 +380,42 @@ describe("App", () => {
     await userEvent.click(entry);
     expect(entry).toHaveAttribute("aria-pressed", "false");
     expect(chart).toHaveAccessibleName(/1 series/);
+
+    // An earlier day shows the scans of that day only, without Δ
+    await userEvent.selectOptions(screen.getByLabelText("Day"), "2026-11-19");
+    await screen.findByRole("heading", { name: /^Scan of/ });
+    expect(rows(screen.getAllByRole("table")[0], 3, 3)).toEqual([["5", "1"]]);
+  });
+
+  it("loads a compared day older than the range by one query", async () => {
+    location.hash = "#/compare/python/2026-10-01";
+    const old = {
+      ...scan("python", "docker", "trivy", 7),
+      scanned_at: "2026-10-01T00:00:00Z",
+      cves_pk: "old",
+    };
+    // HISTORY answers only the asked time range
+    load.mockImplementation(async (pk: string, range?: [string, string]) =>
+      pk === "LATEST"
+        ? [scan("python", "docker", "trivy")]
+        : pk === "HISTORY#python" &&
+            range &&
+            old.scanned_at >= range[0] &&
+            old.scanned_at <= range[1]
+          ? [old]
+          : [],
+    );
+    render(App);
+
+    await screen.findByRole("heading", { name: /^Scan of/ });
+    expect(load).toHaveBeenCalledWith("HISTORY#python", [
+      "2026-10-01",
+      "2026-10-01~",
+    ]);
+    // Total and fixable of that day, no Δ column
+    expect(rows(screen.getAllByRole("table")[0], 3, 3)).toEqual([["7", "1"]]);
+    // The loaded day is a picker option, not "(no scans)"
+    expect(screen.getByLabelText("Day")).toHaveDisplayValue("Oct 1, 2026");
   });
 
   it("gives each of the four scanners its own line style", async () => {
@@ -401,7 +445,7 @@ describe("App", () => {
     });
     render(App);
 
-    await screen.findByRole("heading", { name: "Latest scan" });
+    await screen.findByRole("heading", { name: /^Latest scan/ });
     // Both tables: the image cell spans the Grype and Trivy rows
     for (const table of screen.getAllByRole("table")) {
       const [first, second] = within(table).getAllByRole("row").slice(1);

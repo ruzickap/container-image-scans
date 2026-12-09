@@ -432,14 +432,19 @@ export function parseRoute(hash: string): Route {
   if (!(TABS as readonly string[]).includes(tab)) {
     return { tab: "overview" };
   }
-  return tab === "raw"
-    ? { tab, day: rest[0] || undefined }
-    : {
-        tab: tab as Tab,
-        group: rest[0] || undefined,
-        vendor: rest[1] || undefined,
-        day: rest[2] || undefined,
-      };
+  if (tab === "raw") {
+    return { tab, day: rest[0] || undefined };
+  }
+  // "#/compare/<group>/<day>" has no vendor
+  if (tab === "compare") {
+    return { tab, group: rest[0] || undefined, day: rest[1] || undefined };
+  }
+  return {
+    tab: tab as Tab,
+    group: rest[0] || undefined,
+    vendor: rest[1] || undefined,
+    day: rest[2] || undefined,
+  };
 }
 
 export function href(tab: Tab, ...parts: (string | undefined)[]): string {
