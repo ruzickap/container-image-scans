@@ -389,16 +389,22 @@ describe("App", () => {
 
   it("loads a compared day older than the range by one query", async () => {
     location.hash = "#/compare/python/2026-10-01";
-    data({
-      LATEST: [scan("python", "docker", "trivy")],
-      "HISTORY#python": [
-        {
-          ...scan("python", "docker", "trivy", 7),
-          scanned_at: "2026-10-01T00:00:00Z",
-          cves_pk: "old",
-        },
-      ],
-    });
+    const old = {
+      ...scan("python", "docker", "trivy", 7),
+      scanned_at: "2026-10-01T00:00:00Z",
+      cves_pk: "old",
+    };
+    // HISTORY answers only the asked time range
+    load.mockImplementation(async (pk: string, range?: [string, string]) =>
+      pk === "LATEST"
+        ? [scan("python", "docker", "trivy")]
+        : pk === "HISTORY#python" &&
+            range &&
+            old.scanned_at >= range[0] &&
+            old.scanned_at <= range[1]
+          ? [old]
+          : [],
+    );
     render(App);
 
     await screen.findByRole("heading", { name: /^Scan of/ });
@@ -408,6 +414,8 @@ describe("App", () => {
     ]);
     // Total and fixable of that day, no Δ column
     expect(rows(screen.getAllByRole("table")[0], 3, 3)).toEqual([["7", "1"]]);
+    // The loaded day is a picker option, not "(no scans)"
+    expect(screen.getByLabelText("Day")).toHaveDisplayValue("Oct 1, 2026");
   });
 
   it("gives each of the four scanners its own line style", async () => {

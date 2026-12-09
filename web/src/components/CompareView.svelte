@@ -164,6 +164,11 @@
       <p class="status" role="status">Loading scans ...</p>
     {:then dayItems}
     {@const tableRows = selectedDay ? scansOn(dayItems, selectedDay) : rows}
+    <!-- A loaded day older than the range is a picker option too -->
+    {@const pickerDays =
+      selectedDay && tableRows.length && !scanDays.includes(selectedDay)
+        ? [...scanDays, selectedDay].sort().reverse()
+        : scanDays}
     <article class="card">
       <div class="card-head">
         <h2>
@@ -177,11 +182,11 @@
             )}</span
           >
         </h2>
-        {#if scanDays.length}
+        {#if pickerDays.length}
           <div class="days">
             <DayPicker
-              days={scanDays}
-              selected={selectedDay ?? scanDays[0]}
+              days={pickerDays}
+              selected={selectedDay ?? pickerDays[0]}
               link={(value) => href("compare", group, value)}
             />
             {#if selectedDay}
