@@ -69,7 +69,6 @@
   );
   let top = $derived(ticks[ticks.length - 1]);
   let plotW = $derived(w - PAD.left - PAD.right);
-  let plotH = $derived(height - PAD.top - PAD.bottom);
   let slot = $derived(plotW / Math.max(days.length, 1));
   let barW = $derived(
     Math.max(
@@ -77,12 +76,21 @@
       Math.min(26, (slot * 0.75) / series.length - GAP),
     ),
   );
+  // Vertical scanner names above the bars need the bar spacing for the font
+  // height and extra room at the top
+  let names = $derived(series.length > 1 && barW + GAP >= 8);
+  let padTop = $derived(
+    names
+      ? PAD.top + 6 * Math.max(...series.map((s) => s.name.length))
+      : PAD.top,
+  );
+  let plotH = $derived(height - padTop - PAD.bottom);
   let groupW = $derived(series.length * (barW + GAP) - GAP);
   // Label every n-th day so the labels do not overlap
   let every = $derived(
     Math.ceil(days.length / Math.max(1, Math.floor(plotW / 56))),
   );
-  const y = (value: number) => PAD.top + plotH - (value / top) * plotH;
+  const y = (value: number) => padTop + plotH - (value / top) * plotH;
   const x = (dayIndex: number, seriesIndex: number) =>
     PAD.left +
     dayIndex * slot +
@@ -150,7 +158,7 @@
           <rect
             class={d === selected ? "selected" : "hover"}
             x={PAD.left + i * slot}
-            y={PAD.top}
+            y={padTop}
             width={slot}
             height={plotH}
           />
@@ -168,12 +176,15 @@
                 />
               {/if}
             {/each}
-            {#if series.length > 1 && barW >= 10}
+            {#if names}
+              {@const nx = x(i, j) + barW / 2}
+              {@const ny = y(total(point.values)) - 4}
               <text
                 class="bar-name"
-                x={x(i, j) + barW / 2}
-                y={y(total(point.values)) - 4}
-                text-anchor="middle">{series[j].name[0]}</text
+                x={nx}
+                y={ny}
+                dominant-baseline="central"
+                transform="rotate(-90 {nx} {ny})">{series[j].name}</text
               >
             {/if}
           {/if}
@@ -251,7 +262,7 @@
 
   .bar-name {
     fill: var(--muted);
-    font-size: 9px;
+    font-size: 8px;
   }
 
   .hover {

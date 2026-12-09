@@ -103,7 +103,7 @@
       {status}
     </p>
   {:else if route.tab === "compare" && group}
-    <CompareView {scans} {group} {groups} {range} />
+    <CompareView {scans} {group} {groups} day={routeDay} {range} />
   {:else if route.tab === "image" && group && vendor}
     <ImageView {scans} {group} {groups} {vendor} day={routeDay} {range} />
   {:else if route.tab === "scanners" && group}

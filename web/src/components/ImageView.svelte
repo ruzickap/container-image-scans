@@ -121,14 +121,10 @@
     const removed = list
       .flatMap((s, i) =>
         lifecycles[i]
-          .filter((item) => item.removed_at && item.removed_at <= at)
+          .filter((item) => item.removed_at === s.scanned_at)
           .map((item) => ({ ...item, scanner: s.scanner })),
       )
-      .sort(
-        (a, b) =>
-          b.removed_at!.localeCompare(a.removed_at!) ||
-          a.sk.localeCompare(b.sk),
-      );
+      .sort((a, b) => a.sk.localeCompare(b.sk));
     return {
       at,
       rows,
@@ -308,8 +304,8 @@
 
     <article class="card">
       <div class="card-head">
-        <h2>Removed CVEs</h2>
-        <span class="muted">CVEs which were in the image and were gone by this scan</span>
+        <h2>Removed since previous scan</h2>
+        <span class="muted">CVEs which were in the previous scan and are gone in this one</span>
       </div>
       {#if data.removed.length}
         <div class="table-wrap">
@@ -335,12 +331,6 @@
                   <HeaderTip
                     label="Fix available"
                     text="First scan which reported a fixed package version"
-                  />
-                </th>
-                <th>
-                  <HeaderTip
-                    label="Removed"
-                    text="First scan without the CVE - the vendor shipped a fixed image"
                   />
                 </th>
                 <th class="num">
@@ -370,7 +360,6 @@
                   <td>{scannerName(item.scanner)}</td>
                   <td>{formatDate(item.first_seen)}</td>
                   <td>{formatDate(item.fix_seen)}</td>
-                  <td>{formatDate(item.removed_at)}</td>
                   <td class="num"
                     >{daysBetween(item.first_seen, item.removed_at!)}</td
                   >
@@ -386,7 +375,7 @@
         </div>
       {:else}
         <p class="muted">
-          No CVE was removed since the CVE tracking started.
+          No CVE was removed since the previous scan.
         </p>
       {/if}
     </article>
