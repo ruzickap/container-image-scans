@@ -292,11 +292,8 @@ credentials, DynamoDB Local accepts any).
   the credentials are valid 1 hour - so the run is limited to 1 hour
   (`timeout-minutes: 60`). Images not scanned in time keep their previous
   results
-- Reads the Wiz CLI credentials of a Wiz service account from AWS SSM
-  Parameter Store (`us-east-1`, role from the `WIZ_AWS_ROLE_TO_ASSUME`
-  Actions secret via OIDC, parameters `<WIZ_SSM_PATH>/client-id` and
-  `<WIZ_SSM_PATH>/client-secret` from the `WIZ_SSM_PATH` secret). A
-  failure there skips the wizcli scans (the run fails at the end)
+- Passes the `WIZ_CLIENT_ID` / `WIZ_CLIENT_SECRET` Actions secrets (Wiz
+  service account) to the wizcli scans - without them wizcli is skipped
 - Passes the `AIKIDO_API_KEY` Actions secret to the aikido scans
 - Installs trivy, grype, wizcli, and uv via mise (uv installs Python and
   the scanner dependencies), aikido runs as Docker image
