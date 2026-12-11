@@ -15,6 +15,7 @@ variables:
                   Wiz CLI (wizcli)
   AIKIDO_API_KEY  Aikido Local Scanner token - also scan with Aikido (its
                   Docker image, needs the Docker socket)
+  SCAN_WORKERS    Scanners running at the same time per image (default: 1)
 """
 
 import argparse
@@ -27,8 +28,10 @@ import subprocess  # nosec B404
 import sys
 import tempfile
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import repeat
 from pathlib import Path
 from typing import Any
 
@@ -648,6 +651,8 @@ def main() -> int:  # pylint: disable=too-many-locals
     ):
         if os.environ.get("CI") == "true" and scanner not in info:
             failures.append(f"{scanner} (no {secret})")
+    # The scanners of one image run at the same time (default: one by one)
+    workers = int(os.environ.get("SCAN_WORKERS") or 1)
     if table is not None:
         try:
             write_day(table, scanned_at)
@@ -665,9 +670,17 @@ def main() -> int:  # pylint: disable=too-many-locals
         metadata = image_metadata(image.image)
         print(f"💡 Digest: {metadata['digest']}")
 
-        with tempfile.TemporaryDirectory() as workdir:
-            for scanner, scanner_details in info.items():
-                cves = scan(image.image, scanner, Path(workdir))
+        with (
+            tempfile.TemporaryDirectory() as workdir,
+            ThreadPoolExecutor(max_workers=workers) as pool,
+        ):
+            # Results in the info order, uploads stay sequential (25 WCU)
+            results = pool.map(
+                scan, repeat(image.image), info, repeat(Path(workdir))
+            )
+            for (scanner, scanner_details), cves in zip(
+                info.items(), results, strict=True
+            ):
                 print(summary_line(scanner, cves))
                 if cves is None:
                     # The dashboard keeps the previous result, not "0 CVEs"

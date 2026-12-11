@@ -53,4 +53,6 @@ jobs:
           WIZ_CLIENT_SECRET: ${{ secrets.WIZ_CLIENT_SECRET }}
           # Show the progress live (a timed out job loses buffered output)
           PYTHONUNBUFFERED: "1"
+          # The 4 scanners of one image run at the same time
+          SCAN_WORKERS: "4"
         run: mise run scan:upload
