@@ -2,6 +2,7 @@
 
 # Only for subprocess.CompletedProcess (fake command results)
 import subprocess  # nosec B404
+import threading
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -866,6 +867,37 @@ def test_main_fails_in_ci_without_credentials(
     summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
     assert "- ❌ wizcli (no Wiz credentials)" in summary
     assert "- ❌ aikido (no AIKIDO_API_KEY)" in summary
+
+
+def test_main_keeps_the_order_with_parallel_scanners(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """SCAN_WORKERS runs the scanners in parallel, results keep the order."""
+    table = FakeTable()
+    fake_main(monkeypatch, tmp_path, table)
+    monkeypatch.setenv("SCAN_WORKERS", "4")
+    # Both scanners must run at the same time, else the barrier times out
+    barrier = threading.Barrier(2, timeout=5)
+
+    def fake_scan(_: str, scanner: str, __: Path) -> list[sau.CVE]:
+        barrier.wait()
+        return sau.trivy_cves(TRIVY_REPORT) if scanner == "trivy" else []
+
+    monkeypatch.setattr(sau, "scan", fake_scan)
+
+    assert sau.main() == 0
+
+    latest = [item for item in table.items if item["pk"] == "LATEST"]
+    assert [item["sk"] for item in latest] == [
+        f"base#{vendor}#{scanner}"
+        for vendor in ("good", "broken", "half")
+        for scanner in ("trivy", "grype")
+    ]
+    # Every result is stored under its own scanner
+    assert all(
+        (item["cve_total"] > 0) == (item["scanner"] == "trivy")
+        for item in latest
+    )
 
 
 def test_main_stops_when_a_database_update_fails(

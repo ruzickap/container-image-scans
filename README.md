@@ -297,7 +297,8 @@ credentials, DynamoDB Local accepts any).
 - Passes the `AIKIDO_API_KEY` Actions secret to the aikido scans
 - Installs trivy, grype, wizcli, and uv via mise (uv installs Python and
   the scanner dependencies), aikido runs as Docker image
-- Pulls each image, scans it with all scanners, writes the results to
+- Pulls each image, scans it with all scanners at the same time
+  (`SCAN_WORKERS`), writes the results to
   DynamoDB (`mise run scan:upload`), and removes the image to free the
   runner disk (CI only)
 - Writes the CVE counts of all scans and the failed images to the job
