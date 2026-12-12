@@ -5,7 +5,6 @@
     formatBytes,
     formatDate,
     href,
-    shortDigest,
       scannerName,
   } from "../lib/data";
   import type { Scan } from "../lib/dynamodb";
@@ -108,6 +107,9 @@
           {#each g.images as image (image.vendor)}
             {@const first = image.scans[0]}
             {@const key = `${g.group}#${image.vendor}`}
+            {@const digest = first.image_digest.startsWith("sha256:")
+              ? `@${first.image_digest}`
+              : ""}
             <li>
               <!-- A box, not a link: its texts stay selectable. The vendor link is the keyboard way in -->
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -134,15 +136,18 @@
                       <span class="badge best">fewest CVEs</span>
                     {/if}
                   </span>
-                  <span class="mono muted ref"><ImageLink image={first.image} /></span>
-                  <span class="meta muted">
-                    {#if first.image_size}
+                  <span
+                    class="mono muted ref"
+                    title={`${first.image}${digest}`}
+                    ><ImageLink image={first.image} />{digest}</span
+                  >
+                  {#if first.image_size}
+                    <span class="meta muted">
                       {formatBytes(first.image_size)} · created {formatDate(
                         first.image_created,
-                      )} ·
-                    {/if}
-                    <span class="mono">{shortDigest(first.image_digest)}</span>
-                  </span>
+                      )}
+                    </span>
+                  {/if}
                 </span>
                 <span class="scans">
                   {#each image.scans as scan (scan.sk)}

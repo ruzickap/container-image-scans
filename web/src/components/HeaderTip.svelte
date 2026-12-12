@@ -11,7 +11,7 @@
     const rect = title.getBoundingClientRect();
     // .tip width: min(15rem, 100vw - 1rem), ~6 lines high at most
     const width = Math.min(240, innerWidth - 16);
-    const above = rect.top > 140;
+    const above = rect.top > 200;
     title.style.setProperty(
       "--top",
       above ? "auto" : `${rect.bottom + 6}px`,

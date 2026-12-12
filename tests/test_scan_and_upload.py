@@ -511,6 +511,23 @@ def test_lifecycle_items() -> None:
                 "created": "2026-11-19T10:00:00Z",
             },
         ),
+        (
+            0,
+            (
+                '{"Created": "1970-01-01T00:00:00Z", "Config": {"Labels":'
+                ' {"org.opencontainers.image.created": "2026-11-23"}}}'
+            ),
+            {"digest": "unknown", "size": 0, "created": "2026-11-23"},
+        ),
+        (
+            0,
+            '{"Created": "1970-01-01T00:00:00Z", "Config": {"Labels": null}}',
+            {
+                "digest": "unknown",
+                "size": 0,
+                "created": "1970-01-01T00:00:00Z",
+            },
+        ),
         (0, '{"RepoDigests": []}', {"digest": "unknown", "size": 0}),
         (0, "not json", {"digest": "unknown", "size": 0}),
         (0, "[]", {"digest": "unknown", "size": 0}),

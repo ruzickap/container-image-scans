@@ -105,6 +105,7 @@ describe("App", () => {
         {
           ...scan("base", "debian", "trivy"),
           scanned_at: "2026-11-21T03:15:00Z",
+          image_digest: "unknown",
         },
       ],
     });
@@ -114,6 +115,13 @@ describe("App", () => {
     expect(
       await screen.findByText(/^Nov 21, 2026.+3:15\sAM UTC$/),
     ).toBeInTheDocument();
+    // Image reference pinned to its digest, without an unknown digest
+    expect(
+      screen.getByTitle("docker.io/base:alpine@sha256:0123456789abcdef"),
+    ).toBeInTheDocument();
+    expect(screen.getByTitle("docker.io/base:debian")).toHaveTextContent(
+      /^docker\.io\/base:debian$/,
+    );
     // No time range on the first page
     expect(screen.queryByLabelText("Range")).not.toBeInTheDocument();
     const python = (
