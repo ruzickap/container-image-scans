@@ -191,13 +191,6 @@ code,
   max-height: 80vh;
 }
 
-.table-wrap th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--panel);
-}
-
 table {
   width: 100%;
   border-collapse: collapse;
@@ -218,6 +211,13 @@ th {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   white-space: nowrap;
+}
+
+.table-wrap th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
 }
 
 td.num,
