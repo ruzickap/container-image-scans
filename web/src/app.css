@@ -185,8 +185,17 @@ code,
   color: var(--bad);
 }
 
+/* Own scroll box (max. window high), so the column titles stay on top */
 .table-wrap {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: 80vh;
+}
+
+.table-wrap th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
 }
 
 table {

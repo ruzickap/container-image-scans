@@ -151,6 +151,13 @@
     font-size: 0.85rem;
   }
 
+  /* Phones: a tap opens the image page, no hover popup */
+  @media (hover: none) {
+    .popup {
+      display: none;
+    }
+  }
+
   a {
     pointer-events: auto;
   }
