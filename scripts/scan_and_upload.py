@@ -427,7 +427,8 @@ def image_metadata(image: str) -> dict[str, Any]:
     """Digest (sha256:... or "unknown"), size and creation of a pulled image.
 
     size: uncompressed bytes (0 = unknown), created: ISO date ("" when
-    unknown, reproducible builds use 1970-01-01).
+    unknown, reproducible builds use 1970-01-01 - then the OCI label
+    org.opencontainers.image.created is used when set).
     """
     result = run(
         ["docker", "image", "inspect", "--format", "{{json .}}", image]
@@ -439,10 +440,16 @@ def image_metadata(image: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         data = {}
     digest = str((data.get("RepoDigests") or [""])[0]).rpartition("@")[2]
+    created = str(data.get("Created") or "")
+    if created < "2000":
+        labels = (data.get("Config") or {}).get("Labels") or {}
+        created = str(
+            labels.get("org.opencontainers.image.created") or created
+        )
     return {
         "digest": digest or "unknown",
         "size": int(data.get("Size") or 0),
-        "created": str(data.get("Created") or ""),
+        "created": created,
     }
 
 
