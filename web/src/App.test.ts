@@ -573,6 +573,38 @@ describe("App", () => {
     );
   });
 
+  it("compares the CVEs of all images on request", async () => {
+    location.hash = "#/scanners/python";
+    data({
+      LATEST: [
+        scan("python", "docker", "trivy"),
+        scan("python", "docker", "grype"),
+        scan("python", "x", "trivy"),
+        scan("python", "x", "grype"),
+      ],
+      "CVES#python#docker#trivy": [cve("CVE-1", "LOW")],
+      "CVES#python#docker#grype": [cve("CVE-1", "LOW")],
+      "CVES#python#x#trivy": [cve("CVE-2", "LOW")],
+      "CVES#python#x#grype": [],
+    });
+    render(App);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Compare all" }),
+    );
+
+    const [table] = screen.getAllByRole("table");
+    await waitFor(() =>
+      expect(rows(table, 3, 4)).toEqual([
+        ["1", "0", "0", "0"],
+        ["0", "0", "1", "0"],
+      ]),
+    );
+    expect(
+      screen.queryByRole("button", { name: /Compare/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows the CVEs with a fix first, all when none has a fix", async () => {
     location.hash = "#/image/python/docker";
     data({
