@@ -41,8 +41,13 @@
   // CVE partition costs up to ~40 reads of the 2 per second of the table
   const overlaps = new SvelteMap<string, Promise<Overlap>>();
 
-  async function loadOverlap(vendor: string): Promise<Overlap> {
+  async function loadOverlap(
+    vendor: string,
+    after: Promise<unknown> = Promise.resolve(),
+  ): Promise<Overlap> {
+    // Taken before waiting, the group may change in the meantime
     const list = groupScans.filter((s) => s.vendor === vendor);
+    await after;
     const cves = await Promise.all(list.map((s) => load<Cve>(s.cves_pk)));
     return overlap(
       mergeCves(Object.fromEntries(list.map((s, i) => [s.scanner, cves[i]]))),
@@ -64,7 +69,7 @@
   function compareAll() {
     let previous: Promise<unknown> = Promise.resolve();
     for (const vendor of pending) {
-      const result = previous.then(() => loadOverlap(vendor));
+      const result = loadOverlap(vendor, previous);
       overlaps.set(`${group}#${vendor}`, result);
       previous = result.catch(() => undefined);
     }
