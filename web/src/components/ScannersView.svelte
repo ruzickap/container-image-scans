@@ -41,8 +41,13 @@
   // CVE partition costs up to ~40 reads of the 2 per second of the table
   const overlaps = new SvelteMap<string, Promise<Overlap>>();
 
-  async function loadOverlap(vendor: string): Promise<Overlap> {
+  async function loadOverlap(
+    vendor: string,
+    after: Promise<unknown> = Promise.resolve(),
+  ): Promise<Overlap> {
+    // Taken before waiting, the group may change in the meantime
     const list = groupScans.filter((s) => s.vendor === vendor);
+    await after;
     const cves = await Promise.all(list.map((s) => load<Cve>(s.cves_pk)));
     return overlap(
       mergeCves(Object.fromEntries(list.map((s, i) => [s.scanner, cves[i]]))),
@@ -54,6 +59,20 @@
   function comparable(vendor: string): boolean {
     const list = groupScans.filter((s) => s.vendor === vendor);
     return list.length === scanners.length && sameImage(list);
+  }
+
+  let pending = $derived(
+    vendors.filter((v) => comparable(v) && !overlaps.has(`${group}#${v}`)),
+  );
+
+  // One image after another, parallel loads would only throttle each other
+  function compareAll() {
+    let previous: Promise<unknown> = Promise.resolve();
+    for (const vendor of pending) {
+      const result = loadOverlap(vendor, previous);
+      overlaps.set(`${group}#${vendor}`, result);
+      previous = result.catch(() => undefined);
+    }
   }
 
   const scanOf = (vendor: string, scanner: string) =>
@@ -73,13 +92,21 @@
   </div>
 
   <article class="card">
-    <div class="card-head"><h2>Agreement of the latest scans</h2></div>
+    <div class="card-head">
+      <h2>Agreement of the latest scans</h2>
+      {#if pending.length > 1}
+        <button type="button" class="chip" onclick={compareAll}
+          >Compare all</button
+        >
+      {/if}
+    </div>
     <p class="muted">
       The first columns are the CVEs every scanner found in its latest scan.
       The comparison matches the CVEs by CVE ID and package - <b>Found by all</b>
       were reported by every scanner, <b>Only …</b> by just that one, and
       <b>Severity differs</b> counts CVEs the scanners rated differently. It is
-      loaded per image on <b>Compare CVEs</b> (it reads all CVEs of the image),
+      loaded per image on <b>Compare CVEs</b> or for all images on
+      <b>Compare all</b> (it reads all CVEs of the image),
       and only when all scanners scanned the same image digest.
     </p>
     <div class="table-wrap">
@@ -152,7 +179,8 @@
                   version
                 </td>
               {:else}
-                <td colspan={scanners.length + 2} class="num">
+                <td colspan={scanners.length + 2} class="compare">
+                  <span class="muted">Not loaded yet -</span>
                   <button
                     type="button"
                     class="chip"
@@ -221,6 +249,10 @@
   .card > p {
     margin: 0 0 0.75rem;
     font-size: 0.85rem;
+  }
+
+  .compare {
+    text-align: center;
   }
 
   .per-scanner {
