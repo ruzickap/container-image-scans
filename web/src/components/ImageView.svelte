@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import HeaderTip from "./HeaderTip.svelte";
   import {
     counts,
@@ -41,6 +42,7 @@
     groups,
     vendor,
     day: selectedDay,
+    found,
     range,
   }: {
     scans: Scan[];
@@ -49,6 +51,8 @@
     vendor: string;
     // Shown day (YYYY-MM-DD), default: the latest scans
     day?: string;
+    // Initial "Found by" filter of the CVE table
+    found?: string;
     range: number;
   } = $props();
 
@@ -144,6 +148,19 @@
 
   const showDay = (value: string) =>
     (location.hash = href("image", group, vendor, value));
+
+  // A link with a "Found by" filter opens the CVEs - once the chart above
+  // them is drawn (it moves them down), not again on a range change, and
+  // not when the reader already scrolled while the CVEs loaded
+  function scrollTo(node: HTMLElement) {
+    if (untrack(() => found)) {
+      const scroll = () =>
+        requestAnimationFrame(
+          () => scrollY === 0 && node.scrollIntoView({ block: "start" }),
+        );
+      untrack(() => history).then(scroll, scroll);
+    }
+  }
 </script>
 
 <section class="stack">
@@ -281,7 +298,7 @@
       {#await details}
         <p class="status" role="status">Loading CVEs ...</p>
       {:then data}
-    <article class="card">
+    <article class="card cves" {@attach scrollTo}>
       <div class="card-head">
         <h2>Vulnerabilities</h2>
         <span class="muted">
@@ -299,6 +316,7 @@
         rows={data.rows}
         scanners={list.map((s) => s.scanner)}
         latest={data.at}
+        {found}
       />
     </article>
 
@@ -450,6 +468,11 @@
 
   .meta dd {
     margin: 0;
+  }
+
+  /* Below the sticky header when scrolled to */
+  .cves {
+    scroll-margin-top: 4.5rem;
   }
 
   .warning {

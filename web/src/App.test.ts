@@ -571,6 +571,81 @@ describe("App", () => {
     await waitFor(() =>
       expect(rows(table, 3, 4)).toEqual([["1", "0", "1", "1"]]),
     );
+    // The numbers link to the filtered CVEs of the image
+    expect(
+      within(table)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "#/image/python/docker",
+      "#/image/python/docker?found=grype",
+      "#/image/python/docker?found=trivy",
+      "#/image/python/docker?found=all",
+      "#/image/python/docker?found=only-grype",
+      "#/image/python/docker?found=only-trivy",
+    ]);
+    // In a new tab, named for screen readers
+    expect(within(table).getAllByRole("link")[3]).toHaveAttribute(
+      "target",
+      "_blank",
+    );
+    expect(
+      within(table).getByRole("link", {
+        name: "1 CVEs found only by Trivy in docker, opens in a new tab",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("filters the CVEs of an image by the scanners from the link", async () => {
+    location.hash = "#/image/python/docker?found=only-trivy";
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    data({
+      LATEST: [
+        scan("python", "docker", "trivy"),
+        scan("python", "docker", "grype"),
+      ],
+      "CVES#python#docker#trivy": [
+        cve("CVE-1", "LOW"),
+        { ...cve("CVE-2", "LOW"), fixed_version: "" },
+      ],
+      "CVES#python#docker#grype": [cve("CVE-1", "HIGH")],
+    });
+    render(App);
+
+    // Only Trivy found CVE-2, shown although it has no fix
+    expect(await screen.findByText("CVE-2")).toBeInTheDocument();
+    expect(screen.queryByText("CVE-1")).not.toBeInTheDocument();
+    // Scrolled to the CVEs
+    await waitFor(() =>
+      expect(scroll.mock.contexts[0]).toHaveTextContent(/^Vulnerabilities/),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Found by all 1" }),
+    );
+    expect(screen.getByText("CVE-1")).toBeInTheDocument();
+    expect(screen.queryByText("CVE-2")).not.toBeInTheDocument();
+    // All CVEs of one scanner
+    await userEvent.click(screen.getByRole("button", { name: "By Trivy 2" }));
+    expect(screen.getByText("CVE-1")).toBeInTheDocument();
+    expect(screen.getByText("CVE-2")).toBeInTheDocument();
+    scroll.mockRestore();
+  });
+
+  it("shows all CVEs for an unknown filter in the link", async () => {
+    location.hash = "#/image/python/docker?found=Trivy";
+    data({
+      LATEST: [
+        scan("python", "docker", "trivy"),
+        scan("python", "docker", "grype"),
+      ],
+      "CVES#python#docker#trivy": [cve("CVE-1", "LOW")],
+    });
+    render(App);
+
+    expect(await screen.findByText("CVE-1")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Any scanner 1" }),
+    ).toHaveAttribute("aria-pressed", "true");
   });
 
   it("compares the CVEs of all images on request", async () => {

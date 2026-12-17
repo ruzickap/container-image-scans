@@ -79,6 +79,18 @@
     groupScans.find((s) => s.vendor === vendor && s.scanner === scanner);
 </script>
 
+<!-- Image page in a new tab, its CVE table filtered by "found" ("Found by") -->
+{#snippet cveLink(vendor: string, found: string, count: number, what: string)}
+  {@const label = `${count} CVEs ${what} in ${vendor}, opens in a new tab`}
+  <a
+    href={`${href("image", group, vendor)}?found=${encodeURIComponent(found)}`}
+    target="_blank"
+    rel="noopener"
+    aria-label={label}
+    title={label}>{count}</a
+  >
+{/snippet}
+
 <section class="stack">
   <div class="page-head">
     <div>
@@ -107,7 +119,8 @@
       <b>Severity differs</b> counts CVEs the scanners rated differently. It is
       loaded per image on <b>Compare CVEs</b> or for all images on
       <b>Compare all</b> (it reads all CVEs of the image),
-      and only when all scanners scanned the same image digest.
+      and only when all scanners scanned the same image digest. Click a number
+      to see its CVEs on the image page.
     </p>
     <div class="table-wrap">
       <table>
@@ -150,15 +163,42 @@
             <tr>
               <td><a href={href("image", group, vendor)}>{vendor}</a></td>
               {#each scanners as scanner (scanner)}
-                <td class="num">{scanOf(vendor, scanner)?.cve_total ?? "-"}</td>
+                {@const total = scanOf(vendor, scanner)?.cve_total}
+                <td class="num">
+                  {#if total === undefined}
+                    -
+                  {:else}
+                    {@render cveLink(
+                      vendor,
+                      scanner,
+                      total,
+                      `found by ${scannerName(scanner)}`,
+                    )}
+                  {/if}
+                </td>
               {/each}
               {#if result}
                 {#await result}
-                  <td colspan={scanners.length + 2} class="muted">Loading ...</td>
+                  <td colspan={scanners.length + 2} class="compare muted"
+                    >Comparing CVEs ...</td
+                  >
                 {:then r}
-                  <td class="num">{r.all}</td>
+                  <td class="num"
+                    >{@render cveLink(vendor, "all", r.all, "found by all scanners")}</td
+                  >
                   {#each scanners as scanner (scanner)}
-                    <td class="num">{r.only[scanner] ?? "-"}</td>
+                    <td class="num">
+                      {#if r.only[scanner] === undefined}
+                        -
+                      {:else}
+                        {@render cveLink(
+                          vendor,
+                          `only-${scanner}`,
+                          r.only[scanner],
+                          `found only by ${scannerName(scanner)}`,
+                        )}
+                      {/if}
+                    </td>
                   {/each}
                   <td class="num">{r.severityDiffers}</td>
                 {:catch error}
@@ -180,14 +220,25 @@
                 </td>
               {:else}
                 <td colspan={scanners.length + 2} class="compare">
-                  <span class="muted">Not loaded yet -</span>
                   <button
                     type="button"
-                    class="chip"
+                    class="chip load"
+                    title="Reads all CVEs of the image - takes a few seconds"
                     onclick={() =>
                       overlaps.set(`${group}#${vendor}`, loadOverlap(vendor))}
-                    >Compare CVEs</button
                   >
+                    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                      <path
+                        d="M7 4 3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                    Compare CVEs
+                  </button>
                 </td>
               {/if}
             </tr>
@@ -253,6 +304,24 @@
 
   .compare {
     text-align: center;
+    background: repeating-linear-gradient(
+      -45deg,
+      transparent 0 6px,
+      rgb(255 255 255 / 2%) 6px 12px
+    );
+  }
+
+  .load {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-color: rgb(167 139 250 / 40%);
+    color: var(--accent);
+  }
+
+  .load:hover {
+    background: rgb(167 139 250 / 15%);
+    color: #fff;
   }
 
   .per-scanner {

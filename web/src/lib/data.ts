@@ -422,11 +422,13 @@ export interface Route {
   group?: string;
   vendor?: string;
   day?: string;
+  // "Found by" filter: "all", "<scanner>" or "only-<scanner>"
+  found?: string;
 }
 
 export function parseRoute(hash: string): Route {
-  const [tab, ...rest] = hash
-    .replace(/^#\/?/, "")
+  const [path, query] = hash.replace(/^#\/?/, "").split("?");
+  const [tab, ...rest] = path
     .split("/")
     .map((part) => decodeURIComponent(part));
   if (!(TABS as readonly string[]).includes(tab)) {
@@ -444,6 +446,7 @@ export function parseRoute(hash: string): Route {
     group: rest[0] || undefined,
     vendor: rest[1] || undefined,
     day: rest[2] || undefined,
+    found: new URLSearchParams(query).get("found") || undefined,
   };
 }
 

@@ -15,16 +15,54 @@
     rows,
     scanners,
     latest,
-  }: { rows: CveRow[]; scanners: string[]; latest: string } = $props();
+    found,
+  }: {
+    rows: CveRow[];
+    scanners: string[];
+    latest: string;
+    found?: string;
+  } = $props();
 
   const PAGE = 200;
   let severity = $state<Severity | "all">("all");
   let search = $state("");
+  // "any", found by every scanner ("all"), by one scanner (its name) or
+  // only by one scanner ("only-<name>")
+  let foundValues = $derived([
+    "any",
+    "all",
+    ...scanners.flatMap((s) => [s, `only-${s}`]),
+  ]);
+  // An unknown value from the link shows all CVEs, not an empty table
+  let foundBy = $derived(found && foundValues.includes(found) ? found : "any");
+  const matchesFound = (row: CveRow, value: string) => {
+    const by = Object.keys(row.scanners);
+    if (value === "any") {
+      return true;
+    }
+    if (value === "all") {
+      return by.length === scanners.length;
+    }
+    if (value.startsWith("only-")) {
+      return by.length === 1 && by[0] === value.slice(5);
+    }
+    return by.includes(value);
+  };
+  const foundLabel = (value: string) =>
+    value === "any"
+      ? "Any scanner"
+      : value === "all"
+        ? "Found by all"
+        : value.startsWith("only-")
+          ? `Only ${scannerName(value.slice(5))}`
+          : `By ${scannerName(value)}`;
+  let foundRows = $derived(rows.filter((row) => matchesFound(row, foundBy)));
   // CVEs with a fix available matter most - shown first
   const FIX = { fix: "Fix available", nofix: "No fix", all: "All" } as const;
-  // Writable, reset for new rows: "All" when nothing has a fix
+  // Writable, reset for new rows: "All" when nothing has a fix or the
+  // "Found by" filter comes from a link (its counts include all CVEs)
   let fix = $derived<keyof typeof FIX>(
-    rows.some((row) => row.fixed_version) ? "fix" : "all",
+    !found && rows.some((row) => row.fixed_version) ? "fix" : "all",
   );
   const matchesFix = (row: CveRow, value: keyof typeof FIX) =>
     value === "all" || (value === "fix") === Boolean(row.fixed_version);
@@ -32,7 +70,7 @@
   const expanded = new SvelteSet<string>();
 
   let filtered = $derived(
-    rows.filter(
+    foundRows.filter(
       (row) =>
         (severity === "all" || row.severity === severity) &&
         matchesFix(row, fix) &&
@@ -52,6 +90,23 @@
 </script>
 
 <div class="filters">
+  {#if scanners.length > 1}
+    <div class="chips" role="group" aria-label="Found by">
+      {#each foundValues as value (value)}
+        <button
+          type="button"
+          class="chip"
+          aria-pressed={foundBy === value}
+          onclick={() => ((foundBy = value), (limit = PAGE))}
+        >
+          {foundLabel(value)}
+          <span class="muted"
+            >{rows.filter((r) => matchesFound(r, value)).length}</span
+          >
+        </button>
+      {/each}
+    </div>
+  {/if}
   <div class="chips" role="group" aria-label="Severity">
     {#each ["all", ...SEVERITIES] as const as value (value)}
       <button
@@ -63,9 +118,10 @@
         <span class={value === "all" ? "" : `sev-${value}`}>{value}</span>
         <span class="muted"
           >{value === "all"
-            ? rows.filter((r) => matchesFix(r, fix)).length
-            : rows.filter((r) => r.severity === value && matchesFix(r, fix))
-                .length}</span
+            ? foundRows.filter((r) => matchesFix(r, fix)).length
+            : foundRows.filter(
+                (r) => r.severity === value && matchesFix(r, fix),
+              ).length}</span
         >
       </button>
     {/each}
@@ -81,7 +137,7 @@
       >
         {label}
         <span class="muted"
-          >{rows.filter((r) => matchesFix(r, value as keyof typeof FIX))
+          >{foundRows.filter((r) => matchesFix(r, value as keyof typeof FIX))
             .length}</span
         >
       </button>

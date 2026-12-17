@@ -105,7 +105,15 @@
   {:else if route.tab === "compare" && group}
     <CompareView {scans} {group} {groups} day={routeDay} {range} />
   {:else if route.tab === "image" && group && vendor}
-    <ImageView {scans} {group} {groups} {vendor} day={routeDay} {range} />
+    <ImageView
+      {scans}
+      {group}
+      {groups}
+      {vendor}
+      day={routeDay}
+      found={route.found}
+      {range}
+    />
   {:else if route.tab === "scanners" && group}
     <ScannersView {scans} {group} {groups} {range} />
   {:else if route.tab === "raw"}
