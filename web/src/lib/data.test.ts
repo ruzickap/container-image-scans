@@ -345,5 +345,11 @@ describe("data", () => {
       group: "python",
       day: "2026-11-24",
     });
+    expect(parseRoute("#/image/python/docker?found=trivy")).toEqual({
+      tab: "image",
+      group: "python",
+      vendor: "docker",
+      found: "trivy",
+    });
   });
 });

@@ -68,60 +68,60 @@ php:
 
 ```text
 images.yml
-+-- python - Python interpreter
-|   +-- docker      docker.io/python:alpine                       # Docker Official Image on Alpine Linux (musl)
-|   +-- docker-slim docker.io/python:slim                         # Docker Official Image on Debian (slim variant)
-|   +-- distroless  gcr.io/distroless/python3:latest              # Google distroless on Debian - no shell, no package manager
-|   +-- chainguard  cgr.dev/chainguard/python:latest              # Chainguard Image on Wolfi OS - minimal, no shell
-|   +-- hummingbird quay.io/hummingbird/python:latest             # Red Hat Hardened Image (Project Hummingbird) - distroless
-|
-+-- node - Node.js JavaScript runtime
-|   +-- docker      docker.io/node:alpine                         # Docker Official Image on Alpine Linux (musl)
-|   +-- docker-slim docker.io/node:slim                           # Docker Official Image on Debian (slim variant)
-|   +-- chainguard  cgr.dev/chainguard/node:latest                # Chainguard Image on Wolfi OS - minimal, no shell
-|   +-- hummingbird quay.io/hummingbird/nodejs:latest             # Red Hat Hardened Image (Project Hummingbird) - distroless
-|   +-- suse        registry.suse.com/bci/nodejs:latest           # SUSE Base Container Image (BCI) on SUSE Linux Enterprise
-|
-+-- php - PHP interpreter
-|   +-- docker      docker.io/php:alpine                          # Docker Official Image on Alpine Linux (musl), PHP CLI
-|   +-- chainguard  cgr.dev/chainguard/php:latest                 # Chainguard Image on Wolfi OS - minimal, no shell
-|   +-- hummingbird quay.io/hummingbird/php:latest                # Red Hat Hardened Image (Project Hummingbird) - distroless
-|   +-- suse        registry.suse.com/bci/php:latest              # SUSE Base Container Image (BCI) on SUSE Linux Enterprise
-|
-+-- nginx - nginx web server and reverse proxy
-|   +-- docker      docker.io/nginx:alpine                        # Docker Official Image on Alpine Linux (mainline release)
-|   +-- chainguard  cgr.dev/chainguard/nginx:latest               # Chainguard Image on Wolfi OS - minimal, no shell
-|   +-- hummingbird quay.io/hummingbird/nginx:latest              # Red Hat Hardened Image (Project Hummingbird) - distroless
-|   +-- suse        registry.suse.com/suse/nginx:latest           # SUSE application image on SUSE Linux Enterprise
-|   +-- ubuntu      docker.io/ubuntu/nginx:latest                 # Canonical image on Ubuntu LTS
-|
-+-- ruby - Ruby interpreter
-|   +-- docker      docker.io/ruby:alpine                         # Docker Official Image on Alpine Linux (musl)
-|   +-- docker-slim docker.io/ruby:slim                           # Docker Official Image on Debian (slim variant)
-|   +-- chainguard  cgr.dev/chainguard/ruby:latest                # Chainguard Image on Wolfi OS - minimal, no shell
-|   +-- hummingbird quay.io/hummingbird/ruby:latest               # Red Hat Hardened Image (Project Hummingbird) - distroless
-|   +-- suse        registry.suse.com/bci/ruby:latest             # SUSE Base Container Image (BCI) on SUSE Linux Enterprise
-|
-+-- java - Java runtime (OpenJDK distributions)
-|   +-- temurin     docker.io/eclipse-temurin:latest              # Eclipse Temurin JDK (Adoptium) - Docker Official Image on Ubuntu
-|   +-- corretto    docker.io/amazoncorretto:latest               # Amazon Corretto JDK - Amazon's OpenJDK build
-|   +-- chainguard  cgr.dev/chainguard/jre:latest                 # Chainguard JRE on Wolfi OS - minimal, no shell
-|   +-- hummingbird quay.io/hummingbird/openjdk:latest            # Red Hat Hardened Image (Project Hummingbird) - distroless
-|   +-- suse        registry.suse.com/bci/openjdk:latest          # SUSE Base Container Image (BCI) on SUSE Linux Enterprise
-|
-+-- dotnet - ASP.NET Core runtime
-|   +-- microsoft   mcr.microsoft.com/dotnet/aspnet:latest        # Microsoft official image on Debian
-|   +-- chainguard  cgr.dev/chainguard/aspnet-runtime:latest      # Chainguard Image on Wolfi OS - minimal, no shell
-|   +-- hummingbird quay.io/hummingbird/aspnet-runtime:latest     # Red Hat Hardened Image (Project Hummingbird) - distroless
-|
-+-- base - Minimal base OS images
-    +-- alpine      docker.io/alpine:latest                       # Alpine Linux - Docker Official Image (musl, BusyBox)
-    +-- debian      docker.io/debian:stable-slim                  # Debian stable - Docker Official Image (slim variant)
-    +-- ubuntu      docker.io/ubuntu:latest                       # Ubuntu LTS - Docker Official Image
-    +-- amazonlinux public.ecr.aws/amazonlinux/amazonlinux:latest # Amazon Linux - official image from Amazon ECR Public
-    +-- distroless  gcr.io/distroless/static:latest               # Google distroless static - for static binaries, no libc
-    +-- chainguard  cgr.dev/chainguard/static:latest              # Chainguard static on Wolfi OS - for static binaries
-    +-- hummingbird quay.io/hummingbird/core-runtime:latest       # Red Hat Hardened Image (Project Hummingbird) - minimal runtime
+├── python · Python interpreter
+│   ├── docker       docker.io/python:alpine                        Docker Official Image on Alpine Linux (musl)
+│   ├── docker-slim  docker.io/python:slim                          Docker Official Image on Debian (slim variant)
+│   ├── distroless   gcr.io/distroless/python3:latest               Google distroless on Debian - no shell, no package manager
+│   ├── chainguard   cgr.dev/chainguard/python:latest               Chainguard Image on Wolfi OS - minimal, no shell
+│   └── hummingbird  quay.io/hummingbird/python:latest              Red Hat Hardened Image (Project Hummingbird) - distroless
+│
+├── node · Node.js JavaScript runtime
+│   ├── docker       docker.io/node:alpine                          Docker Official Image on Alpine Linux (musl)
+│   ├── docker-slim  docker.io/node:slim                            Docker Official Image on Debian (slim variant)
+│   ├── chainguard   cgr.dev/chainguard/node:latest                 Chainguard Image on Wolfi OS - minimal, no shell
+│   ├── hummingbird  quay.io/hummingbird/nodejs:latest              Red Hat Hardened Image (Project Hummingbird) - distroless
+│   └── suse         registry.suse.com/bci/nodejs:latest            SUSE Base Container Image (BCI) on SUSE Linux Enterprise
+│
+├── php · PHP interpreter
+│   ├── docker       docker.io/php:alpine                           Docker Official Image on Alpine Linux (musl), PHP CLI
+│   ├── chainguard   cgr.dev/chainguard/php:latest                  Chainguard Image on Wolfi OS - minimal, no shell
+│   ├── hummingbird  quay.io/hummingbird/php:latest                 Red Hat Hardened Image (Project Hummingbird) - distroless
+│   └── suse         registry.suse.com/bci/php:latest               SUSE Base Container Image (BCI) on SUSE Linux Enterprise
+│
+├── nginx · nginx web server and reverse proxy
+│   ├── docker       docker.io/nginx:alpine                         Docker Official Image on Alpine Linux (mainline release)
+│   ├── chainguard   cgr.dev/chainguard/nginx:latest                Chainguard Image on Wolfi OS - minimal, no shell
+│   ├── hummingbird  quay.io/hummingbird/nginx:latest               Red Hat Hardened Image (Project Hummingbird) - distroless
+│   ├── suse         registry.suse.com/suse/nginx:latest            SUSE application image on SUSE Linux Enterprise
+│   └── ubuntu       docker.io/ubuntu/nginx:latest                  Canonical image on Ubuntu LTS
+│
+├── ruby · Ruby interpreter
+│   ├── docker       docker.io/ruby:alpine                          Docker Official Image on Alpine Linux (musl)
+│   ├── docker-slim  docker.io/ruby:slim                            Docker Official Image on Debian (slim variant)
+│   ├── chainguard   cgr.dev/chainguard/ruby:latest                 Chainguard Image on Wolfi OS - minimal, no shell
+│   ├── hummingbird  quay.io/hummingbird/ruby:latest                Red Hat Hardened Image (Project Hummingbird) - distroless
+│   └── suse         registry.suse.com/bci/ruby:latest              SUSE Base Container Image (BCI) on SUSE Linux Enterprise
+│
+├── java · Java runtime (OpenJDK distributions)
+│   ├── temurin      docker.io/eclipse-temurin:latest               Eclipse Temurin JDK (Adoptium) - Docker Official Image on Ubuntu
+│   ├── corretto     docker.io/amazoncorretto:latest                Amazon Corretto JDK - Amazon's OpenJDK build
+│   ├── chainguard   cgr.dev/chainguard/jre:latest                  Chainguard JRE on Wolfi OS - minimal, no shell
+│   ├── hummingbird  quay.io/hummingbird/openjdk:latest             Red Hat Hardened Image (Project Hummingbird) - distroless
+│   └── suse         registry.suse.com/bci/openjdk:latest           SUSE Base Container Image (BCI) on SUSE Linux Enterprise
+│
+├── dotnet · ASP.NET Core runtime
+│   ├── microsoft    mcr.microsoft.com/dotnet/aspnet:latest         Microsoft official image on Debian
+│   ├── chainguard   cgr.dev/chainguard/aspnet-runtime:latest       Chainguard Image on Wolfi OS - minimal, no shell
+│   └── hummingbird  quay.io/hummingbird/aspnet-runtime:latest      Red Hat Hardened Image (Project Hummingbird) - distroless
+│
+└── base · Minimal base OS images
+    ├── alpine       docker.io/alpine:latest                        Alpine Linux - Docker Official Image (musl, BusyBox)
+    ├── debian       docker.io/debian:stable-slim                   Debian stable - Docker Official Image (slim variant)
+    ├── ubuntu       docker.io/ubuntu:latest                        Ubuntu LTS - Docker Official Image
+    ├── amazonlinux  public.ecr.aws/amazonlinux/amazonlinux:latest  Amazon Linux - official image from Amazon ECR Public
+    ├── distroless   gcr.io/distroless/static:latest                Google distroless static - for static binaries, no libc
+    ├── chainguard   cgr.dev/chainguard/static:latest               Chainguard static on Wolfi OS - for static binaries
+    └── hummingbird  quay.io/hummingbird/core-runtime:latest        Red Hat Hardened Image (Project Hummingbird) - minimal runtime
 ```
 
 Keep this tree in sync with `images.yml`.
@@ -349,56 +349,56 @@ credentials, DynamoDB Local accepts any).
 
 ```text
 container-image-scans/
-+-- .github/
-|   +-- workflows/
-|       +-- codeql.yml                # CodeQL security analysis
-|       +-- commit-check.yml          # Commit message validation
-|       +-- deploy-web.yml            # Deploy dashboard to GH Pages
-|       +-- mega-linter.yml           # Comprehensive linting + security
-|       +-- nightly-scans.yml         # Nightly trivy + grype + wizcli + aikido scans
-|       +-- pr-size-labeler.yml       # Auto-label PRs by size
-|       +-- pr-slack-notification.yml # Slack notifications for PRs
-|       +-- release-please.yml        # Automated releases
-|       +-- scorecards.yml            # OSSF Scorecard analysis
-|       +-- stale.yml                 # Close stale issues/PRs
-|       +-- scanner-tests.yml         # Test the scanner on push
-|       +-- web-tests.yml             # Test + build the dashboard on push
-+-- scripts/
-|   +-- install-agent-skills.sh       # Install agent skills to .agents/skills
-|   +-- scan_and_upload.py            # Scan images & upload to DynamoDB
-+-- tests/
-|   +-- test_scan_and_upload.py       # Scanner tests (fake scanners / table)
-+-- web/                              # Dashboard (Vite + Svelte, GitHub Pages)
-|   +-- src/
-|   |   +-- components/               # Views (Overview, Compare, Image, Scanners, Raw data), charts
-|   |   +-- lib/data.ts               # Pure data helpers (merging, statistics, routes)
-|   |   +-- lib/data.test.ts          # Tests: data helpers
-|   |   +-- lib/dynamodb.ts           # Cognito guest + DynamoDB queries (cached), types
-|   |   +-- lib/dynamodb.test.ts      # Tests: paged Query, cache (fake AWS client)
-|   |   +-- App.svelte                # Header, tabs, routing (#/<tab>/<group>/<vendor>)
-|   |   +-- App.test.ts               # Tests: rendering, routing, filters, safety
-|   |   +-- app.css                   # Global styles (dark theme)
-|   |   +-- main.ts                   # Mounts the app
-|   |   +-- test-setup.ts             # Vitest setup (DOM matchers)
-|   +-- index.html                    # Vite entry page
-|   +-- bun.lock                      # Locked dependency versions (Bun)
-|   +-- bunfig.toml                   # Bun config: scripts run on Bun, not Node.js
-|   +-- package.json                  # Dependencies + scripts
-|   +-- svelte.config.js
-|   +-- tsconfig*.json
-|   +-- vite.config.ts                # Vite + Vitest configuration
-+-- .checkov.yml                      # Checkov skip-check config
-+-- .gitignore
-+-- .mega-linter.yml                  # MegaLinter configuration
-+-- .rumdl.toml                       # rumdl markdown linter config
-+-- AGENTS.md                         # AI agent coding guidelines
-+-- images.yml                        # Container images to scan
-+-- LICENSE
-+-- lychee.toml                       # Link checker configuration
-+-- mise.toml                         # mise tool versions + tasks
-+-- pyproject.toml                    # Scanner dependencies + linter config
-+-- .python-version                   # Python version for uv
-+-- README.md
-+-- SECURITY.md                       # Security policy
-+-- uv.lock                           # Locked scanner dependency versions
+├── .github/
+│   └── workflows/
+│       ├── codeql.yml                # CodeQL security analysis
+│       ├── commit-check.yml          # Commit message validation
+│       ├── deploy-web.yml            # Deploy dashboard to GH Pages
+│       ├── mega-linter.yml           # Comprehensive linting + security
+│       ├── nightly-scans.yml         # Nightly trivy + grype + wizcli + aikido scans
+│       ├── pr-size-labeler.yml       # Auto-label PRs by size
+│       ├── pr-slack-notification.yml # Slack notifications for PRs
+│       ├── release-please.yml        # Automated releases
+│       ├── scorecards.yml            # OSSF Scorecard analysis
+│       ├── stale.yml                 # Close stale issues/PRs
+│       ├── scanner-tests.yml         # Test the scanner on push
+│       └── web-tests.yml             # Test + build the dashboard on push
+├── scripts/
+│   ├── install-agent-skills.sh       # Install agent skills to .agents/skills
+│   └── scan_and_upload.py            # Scan images & upload to DynamoDB
+├── tests/
+│   └── test_scan_and_upload.py       # Scanner tests (fake scanners / table)
+├── web/                              # Dashboard (Vite + Svelte, GitHub Pages)
+│   ├── src/
+│   │   ├── components/               # Views (Overview, Compare, Image, Scanners, Raw data), charts
+│   │   ├── lib/data.ts               # Pure data helpers (merging, statistics, routes)
+│   │   ├── lib/data.test.ts          # Tests: data helpers
+│   │   ├── lib/dynamodb.ts           # Cognito guest + DynamoDB queries (cached), types
+│   │   ├── lib/dynamodb.test.ts      # Tests: paged Query, cache (fake AWS client)
+│   │   ├── App.svelte                # Header, tabs, routing (#/<tab>/<group>/<vendor>)
+│   │   ├── App.test.ts               # Tests: rendering, routing, filters, safety
+│   │   ├── app.css                   # Global styles (dark theme)
+│   │   ├── main.ts                   # Mounts the app
+│   │   └── test-setup.ts             # Vitest setup (DOM matchers)
+│   ├── index.html                    # Vite entry page
+│   ├── bun.lock                      # Locked dependency versions (Bun)
+│   ├── bunfig.toml                   # Bun config: scripts run on Bun, not Node.js
+│   ├── package.json                  # Dependencies + scripts
+│   ├── svelte.config.js
+│   ├── tsconfig*.json
+│   └── vite.config.ts                # Vite + Vitest configuration
+├── .checkov.yml                      # Checkov skip-check config
+├── .gitignore
+├── .mega-linter.yml                  # MegaLinter configuration
+├── .rumdl.toml                       # rumdl markdown linter config
+├── AGENTS.md                         # AI agent coding guidelines
+├── images.yml                        # Container images to scan
+├── LICENSE
+├── lychee.toml                       # Link checker configuration
+├── mise.toml                         # mise tool versions + tasks
+├── pyproject.toml                    # Scanner dependencies + linter config
+├── .python-version                   # Python version for uv
+├── README.md
+├── SECURITY.md                       # Security policy
+└── uv.lock                           # Locked scanner dependency versions
 ```
