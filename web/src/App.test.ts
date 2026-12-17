@@ -631,6 +631,23 @@ describe("App", () => {
     scroll.mockRestore();
   });
 
+  it("does not scroll when the reader scrolled while the CVEs loaded", async () => {
+    location.hash = "#/image/python/docker?found=all";
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(100);
+    data({
+      LATEST: [scan("python", "docker", "trivy")],
+      "CVES#python#docker#trivy": [cve("CVE-1", "LOW")],
+    });
+    render(App);
+
+    expect(await screen.findByText("CVE-1")).toBeInTheDocument();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(scroll).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
   it("shows all CVEs for an unknown filter in the link", async () => {
     location.hash = "#/image/python/docker?found=Trivy";
     data({
