@@ -4,6 +4,7 @@
 # - The vendor key is the column name on the dashboard
 # - Only rolling tags (latest, alpine, slim, ...) - no version in the image
 #   name or the descriptions, so the list never goes stale
+# - Docker Hardened Images (dhi.io) have no latest tag: the major version tag
 # - scripts/scan_and_upload.py reads this file directly; keep the image tree
 #   in README.md in sync
 
@@ -16,6 +17,9 @@ python:
     docker-slim:
       image: docker.io/python:slim
       description: Docker Official Image on Debian (slim variant)
+    dhi:
+      image: dhi.io/python:3
+      description: Docker Hardened Image on Debian - minimal, no shell
     distroless:
       image: gcr.io/distroless/python3:latest
       description: Google distroless on Debian - no shell, no package manager
@@ -35,6 +39,9 @@ node:
     docker-slim:
       image: docker.io/node:slim
       description: Docker Official Image on Debian (slim variant)
+    dhi:
+      image: dhi.io/node:26
+      description: Docker Hardened Image on Debian - minimal, no shell
     chainguard:
       image: cgr.dev/chainguard/node:latest
       description: Chainguard Image on Wolfi OS - minimal, no shell
@@ -51,6 +58,9 @@ php:
     docker:
       image: docker.io/php:alpine
       description: Docker Official Image on Alpine Linux (musl), PHP CLI
+    dhi:
+      image: dhi.io/php:8
+      description: Docker Hardened Image on Debian - minimal, no shell, PHP CLI
     chainguard:
       image: cgr.dev/chainguard/php:latest
       description: Chainguard Image on Wolfi OS - minimal, no shell
@@ -67,6 +77,9 @@ nginx:
     docker:
       image: docker.io/nginx:alpine
       description: Docker Official Image on Alpine Linux (mainline release)
+    dhi:
+      image: dhi.io/nginx:1
+      description: Docker Hardened Image on Debian - minimal, no shell
     chainguard:
       image: cgr.dev/chainguard/nginx:latest
       description: Chainguard Image on Wolfi OS - minimal, no shell
@@ -89,6 +102,9 @@ ruby:
     docker-slim:
       image: docker.io/ruby:slim
       description: Docker Official Image on Debian (slim variant)
+    dhi:
+      image: dhi.io/ruby:4
+      description: Docker Hardened Image on Debian - minimal, no shell
     chainguard:
       image: cgr.dev/chainguard/ruby:latest
       description: Chainguard Image on Wolfi OS - minimal, no shell
@@ -108,6 +124,9 @@ java:
     corretto:
       image: docker.io/amazoncorretto:latest
       description: Amazon Corretto JDK - Amazon's OpenJDK build
+    dhi:
+      image: dhi.io/eclipse-temurin:25
+      description: Docker Hardened Image - Eclipse Temurin JRE on Debian, no shell
     chainguard:
       image: cgr.dev/chainguard/jre:latest
       description: Chainguard JRE on Wolfi OS - minimal, no shell
@@ -124,6 +143,9 @@ dotnet:
     microsoft:
       image: mcr.microsoft.com/dotnet/aspnet:latest
       description: Microsoft official image on Debian
+    dhi:
+      image: dhi.io/aspnetcore:11
+      description: Docker Hardened Image on Debian - minimal, no shell
     chainguard:
       image: cgr.dev/chainguard/aspnet-runtime:latest
       description: Chainguard Image on Wolfi OS - minimal, no shell
@@ -149,6 +171,9 @@ base:
     distroless:
       image: gcr.io/distroless/static:latest
       description: Google distroless static - for static binaries, no libc
+    dhi:
+      image: dhi.io/debian-base:trixie
+      description: Docker Hardened Image - minimal Debian base
     chainguard:
       image: cgr.dev/chainguard/static:latest
       description: Chainguard static on Wolfi OS - for static binaries

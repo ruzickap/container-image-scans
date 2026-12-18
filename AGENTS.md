@@ -57,13 +57,20 @@ Python from `.python-version` and the scanner dependencies from `uv.lock`)
 
 | Command                | What it does                                      |
 |------------------------|---------------------------------------------------|
+| `mise run dhi:login`   | `docker login dhi.io` (fnox, Docker Hub from SSM) |
 | `mise run scan`        | Scan all images, print CVE summary (no AWS)       |
 | `mise run scan:upload` | Scan + upload to DynamoDB (needs AWS credentials) |
 | `mise run web:dev`     | Dashboard dev server with hot reload              |
 | `mise run web:test`    | Dashboard tests (Vitest, no AWS access)           |
 | `mise run web:build`   | Type-check + build the dashboard to `web/dist/`   |
 
-Scanning requires **Docker**. Uploads need AWS credentials allowed to
+Scanning requires **Docker**. Docker Hardened Images (`dhi.io`) need a
+Docker Hub login: the nightly workflow uses the
+`DOCKERHUB_CONTAINER_REGISTRY_USER` / `DOCKERHUB_CONTAINER_REGISTRY_PASSWORD`
+secrets (managed in `opentofu/cloudflare-github` in
+`ruzickap/my-git-projects`), locally `mise run scan` / `scan:upload` run
+`dhi:login` first (fnox reads them from AWS SSM, `fnox.toml`; skipped in CI,
+only a warning on failure). Uploads need AWS credentials allowed to
 write to the table: GitHub Actions assume the
 `CONTAINER_IMAGE_SCANS_AWS_ROLE_TO_ASSUME` role via OIDC, locally use e.g.
 `AWS_PROFILE=my-aws`. No secrets are stored in this repo.
