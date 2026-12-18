@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { load, query } from "./dynamodb";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { query } from "./dynamodb";
 
 // Fake DynamoDB client - no AWS or Cognito calls
 const send = vi.hoisted(() => vi.fn());
@@ -71,74 +71,165 @@ describe("query", () => {
 });
 
 describe("load", () => {
-  beforeEach(() => {
+  // Fake DynamoDB partitions, finished_at of the newest DAYS item, failing pks
+  let partitions: Record<string, unknown[]>;
+  let finishedAt: string | undefined;
+  let failing: Set<string>;
+  // Fake Cache Storage: cache name -> URL -> body
+  let stores: Map<string, Map<string, string>>;
+  let load: typeof import("./dynamodb").load;
+
+  const CVES = "container-image-scans-cves";
+  const DAILY = "container-image-scans-2026-01-01T05:00:00Z";
+
+  // A new page view: new module (no memoized data), same browser cache
+  async function reload() {
+    vi.resetModules();
+    ({ load } = await import("./dynamodb"));
+    send.mockClear();
+  }
+
+  // Partitions queried since the last reload(), without the DAYS check
+  const queried = () =>
+    send.mock.calls
+      .map(([command]) => command.input.ExpressionAttributeValues[":pk"])
+      .filter((pk) => pk !== "DAYS");
+
+  beforeEach(async () => {
+    partitions = { LATEST: [{ sk: "a" }], "CVES#x": [{ sk: "1" }] };
+    finishedAt = "2026-01-01T05:00:00Z";
+    failing = new Set();
     send.mockReset();
-    localStorage.clear();
-    vi.restoreAllMocks();
+    send.mockImplementation(async ({ input }) => {
+      const pk = input.ExpressionAttributeValues[":pk"];
+      if (input.Limit === 1) {
+        return { Items: [{ sk: "2026-01-01", finished_at: finishedAt }] };
+      }
+      if (failing.delete(pk)) {
+        throw new Error("ThrottlingException");
+      }
+      return { Items: partitions[pk] ?? [] };
+    });
+    stores = new Map();
+    vi.stubGlobal("caches", {
+      open: async (name: string) => {
+        const store = stores.get(name) ?? new Map<string, string>();
+        stores.set(name, store);
+        return {
+          match: async (url: string) =>
+            store.has(url) ? new Response(store.get(url)) : undefined,
+          put: async (url: string, response: Response) => {
+            store.set(url, await response.text());
+          },
+          keys: async () => [...store.keys()],
+        };
+      },
+      keys: async () => [...stores.keys()],
+      delete: async (name: string) => stores.delete(name),
+    });
+    await reload();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("queries a partition once, but again after an error", async () => {
-    send
-      .mockRejectedValueOnce(new Error("ThrottlingException"))
-      .mockResolvedValueOnce({ Items: [{ sk: "1" }] });
+    failing.add("LATEST");
 
-    await expect(load("CVES#cached")).rejects.toThrow("ThrottlingException");
-    expect(await load("CVES#cached")).toEqual([{ sk: "1" }]);
-    expect(await load("CVES#cached")).toEqual([{ sk: "1" }]);
-    expect(send).toHaveBeenCalledTimes(2);
+    await expect(load("LATEST")).rejects.toThrow("ThrottlingException");
+    expect(await load("LATEST")).toEqual([{ sk: "a" }]);
+    expect(await load("LATEST")).toEqual([{ sk: "a" }]);
+    expect(queried()).toEqual(["LATEST", "LATEST"]);
   });
 
-  it("keeps only complete partitions with a total in localStorage", async () => {
-    send.mockResolvedValue({ Items: [{ sk: "1" }] });
+  it("keeps the data until the next finished upload run", async () => {
+    await load("LATEST");
+    await reload();
 
-    await load("CVES#new", undefined, 1);
-    await load("CVES#partial", undefined, 2);
-    await load("LIFECYCLE#new");
+    expect(await load("LATEST")).toEqual([{ sk: "a" }]);
+    expect(queried()).toEqual([]);
 
-    expect(Object.keys(localStorage)).toEqual([
-      "container-image-scans:CVES#new",
+    finishedAt = "2026-01-02T05:00:00Z";
+    partitions.LATEST = [{ sk: "b" }];
+    await reload();
+
+    expect(await load("LATEST")).toEqual([{ sk: "b" }]);
+    expect([...stores.keys()]).toEqual([
+      "container-image-scans-2026-01-02T05:00:00Z",
     ]);
   });
 
-  it("reads a stored CVES partition without a query", async () => {
-    localStorage.setItem(
-      "container-image-scans:CVES#stored",
-      JSON.stringify([{ sk: "2" }]),
-    );
+  it.each([
+    ["during an upload run", undefined],
+    ["right after it", new Date().toISOString()],
+  ])("keeps nothing but CVES %s", async (_, at) => {
+    finishedAt = at;
+    await load("LATEST");
+    await reload();
+    await load("LATEST");
 
-    expect(await load("CVES#stored", undefined, 1)).toEqual([{ sk: "2" }]);
-    expect(send).not.toHaveBeenCalled();
+    expect(queried()).toEqual(["LATEST"]);
+    expect(stores.size).toBe(0);
   });
 
-  it("drops the stored partitions above 1M characters", async () => {
-    localStorage.setItem("container-image-scans:CVES#old", "x".repeat(999_990));
+  it("keeps complete CVES partitions across upload runs", async () => {
+    partitions["CVES#y"] = [{ sk: "1" }];
+    await load("CVES#x", undefined, 1);
+    // Eventually consistent read: one item still missing
+    await load("CVES#y", undefined, 2);
+    finishedAt = "2026-01-02T05:00:00Z";
+    await reload();
+
+    await load("CVES#x", undefined, 1);
+    await load("CVES#y", undefined, 2);
+
+    expect(queried()).toEqual(["CVES#y"]);
+    expect(stores.get(CVES)?.size).toBe(1);
+  });
+
+  it("queries again when the stored CVES are not complete", async () => {
+    await load("CVES#x", undefined, 1);
+    const [url] = stores.get(CVES)!.keys();
+    stores.get(CVES)!.set(url, "{}");
+    await reload();
+
+    expect(await load("CVES#x", undefined, 1)).toEqual([{ sk: "1" }]);
+    await reload();
+    // Stored with 1 item, the scan has 2
+    await load("CVES#x", undefined, 2);
+
+    expect(queried()).toEqual(["CVES#x"]);
+  });
+
+  it("keeps a CVES range with the daily data", async () => {
+    await load("CVES#x", ["a", "b"], 1);
+
+    expect([...stores.keys()]).toEqual([DAILY]);
+  });
+
+  it("drops the CVES partitions above 200", async () => {
+    const urls = Array.from({ length: 200 }, (_, i) => [`${i}`, "[]"]);
+    stores.set(CVES, new Map(urls as [string, string][]));
+
+    await load("CVES#x", undefined, 1);
+
+    expect(stores.has(CVES)).toBe(false);
+  });
+
+  it("works without Cache Storage", async () => {
+    vi.stubGlobal("caches", undefined);
+    await reload();
+
+    expect(await load("LATEST")).toEqual([{ sk: "a" }]);
+    expect(await load("CVES#x", undefined, 1)).toEqual([{ sk: "1" }]);
+  });
+
+  it("removes the localStorage cache of the first version", async () => {
+    localStorage.setItem("container-image-scans:CVES#x", "[]");
     localStorage.setItem("other", "kept");
-    send.mockResolvedValueOnce({ Items: [{ sk: "3" }] });
+    await reload();
 
-    expect(await load("CVES#over", undefined, 1)).toEqual([{ sk: "3" }]);
-    expect(Object.keys(localStorage).sort()).toEqual([
-      "container-image-scans:CVES#over",
-      "other",
-    ]);
-  });
-
-  it("does not store a partition above 1M characters", async () => {
-    localStorage.setItem("container-image-scans:CVES#old", "[]");
-    send.mockResolvedValueOnce({ Items: [{ sk: "x".repeat(1_000_000) }] });
-
-    await load("CVES#huge", undefined, 1);
-
-    expect(Object.keys(localStorage)).toEqual([
-      "container-image-scans:CVES#old",
-    ]);
-  });
-
-  it("loads a partition when localStorage is full", async () => {
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("full", "QuotaExceededError");
-    });
-    send.mockResolvedValueOnce({ Items: [{ sk: "4" }] });
-
-    expect(await load("CVES#full", undefined, 1)).toEqual([{ sk: "4" }]);
+    expect(Object.keys(localStorage)).toEqual(["other"]);
   });
 });

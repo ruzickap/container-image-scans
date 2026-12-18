@@ -113,7 +113,9 @@ See [README.md](README.md#data-model). In short:
   `first_seen` / `fix_seen` / `removed_at` of every CVE of an image,
   only changes are written (`lifecycle_items()`); a CVE found again
   keeps the finished lifecycle as `sk = <CVE ID>#<package>#<removed_at>`
-- `pk = DAYS`, `sk = <YYYY-MM-DD>` - the days with an upload run
+- `pk = DAYS`, `sk = <YYYY-MM-DD>` - the days with an upload run,
+  `finished_at` when all its uploads are done (the dashboard caches the
+  data in the browser until the next one)
 - Every item has `expires_at` (TTL, two years)
 
 ### Adding or changing images
