@@ -112,7 +112,9 @@
       "",
     );
     const [cves, lifecycles] = await Promise.all([
-      Promise.all(list.map((s) => load<Cve>(s.cves_pk))),
+      Promise.all(
+        list.map((s) => load<Cve>(s.cves_pk, undefined, s.cve_total)),
+      ),
       Promise.all(
         list.map((s) =>
           load<Lifecycle>(`LIFECYCLE#${s.group}#${s.vendor}#${s.scanner}`),

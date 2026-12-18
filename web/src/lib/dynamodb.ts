@@ -107,9 +107,9 @@ export async function query<T>(
 const cache = new Map<string, Promise<unknown[]>>();
 
 // CVES#... partitions never change - kept in localStorage across visits, max.
-// 20 (~1.6 MB): all ruzickap.github.io pages share the ~5 MB of the origin
+// 1M characters: all ruzickap.github.io pages share the ~5 MB of the origin
 const STORED = "container-image-scans:";
-const STORED_MAX = 20;
+const STORED_MAX = 1_000_000;
 
 function fromStorage<T>(pk: string): T[] | undefined {
   try {
@@ -122,23 +122,36 @@ function fromStorage<T>(pk: string): T[] | undefined {
 
 function toStorage(pk: string, items: unknown[]) {
   try {
+    const value = JSON.stringify(items);
+    if (value.length > STORED_MAX) {
+      return;
+    }
     const keys = Object.keys(localStorage).filter((key) =>
       key.startsWith(STORED),
     );
-    if (keys.length >= STORED_MAX) {
+    const used = keys.reduce(
+      (sum, key) => sum + (localStorage.getItem(key)?.length ?? 0),
+      0,
+    );
+    if (used + value.length > STORED_MAX) {
       keys.forEach((key) => localStorage.removeItem(key));
     }
-    localStorage.setItem(STORED + pk, JSON.stringify(items));
+    localStorage.setItem(STORED + pk, value);
   } catch {
     // Storage full or disabled - the partition is just not kept
   }
 }
 
-export function load<T>(pk: string, skRange?: [string, string]): Promise<T[]> {
+// total: number of items of a complete CVES partition (cve_total of its scan)
+// - only such partitions are kept, an eventually consistent read may miss some
+export function load<T>(
+  pk: string,
+  skRange?: [string, string],
+  total?: number,
+): Promise<T[]> {
   const key = JSON.stringify([pk, skRange]);
   if (!cache.has(key)) {
-    const stored = !skRange && pk.startsWith("CVES#");
-    const saved = stored ? fromStorage<T>(pk) : undefined;
+    const saved = total === undefined ? undefined : fromStorage<T>(pk);
     // A failed query is tried again next time
     cache.set(
       key,
@@ -146,7 +159,7 @@ export function load<T>(pk: string, skRange?: [string, string]): Promise<T[]> {
         ? Promise.resolve(saved)
         : query<T>(pk, skRange).then(
             (items) => {
-              if (stored) {
+              if (items.length === total) {
                 toStorage(pk, items);
               }
               return items;

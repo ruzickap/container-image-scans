@@ -88,10 +88,11 @@ describe("load", () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps only CVES partitions in localStorage", async () => {
+  it("keeps only complete partitions with a total in localStorage", async () => {
     send.mockResolvedValue({ Items: [{ sk: "1" }] });
 
-    await load("CVES#new");
+    await load("CVES#new", undefined, 1);
+    await load("CVES#partial", undefined, 2);
     await load("LIFECYCLE#new");
 
     expect(Object.keys(localStorage)).toEqual([
@@ -105,21 +106,30 @@ describe("load", () => {
       JSON.stringify([{ sk: "2" }]),
     );
 
-    expect(await load("CVES#stored")).toEqual([{ sk: "2" }]);
+    expect(await load("CVES#stored", undefined, 1)).toEqual([{ sk: "2" }]);
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("drops the stored partitions above 20", async () => {
-    for (let i = 0; i < 20; i++) {
-      localStorage.setItem(`container-image-scans:CVES#old${i}`, "[]");
-    }
+  it("drops the stored partitions above 1M characters", async () => {
+    localStorage.setItem("container-image-scans:CVES#old", "x".repeat(999_990));
     localStorage.setItem("other", "kept");
     send.mockResolvedValueOnce({ Items: [{ sk: "3" }] });
 
-    expect(await load("CVES#over")).toEqual([{ sk: "3" }]);
+    expect(await load("CVES#over", undefined, 1)).toEqual([{ sk: "3" }]);
     expect(Object.keys(localStorage).sort()).toEqual([
       "container-image-scans:CVES#over",
       "other",
+    ]);
+  });
+
+  it("does not store a partition above 1M characters", async () => {
+    localStorage.setItem("container-image-scans:CVES#old", "[]");
+    send.mockResolvedValueOnce({ Items: [{ sk: "x".repeat(1_000_000) }] });
+
+    await load("CVES#huge", undefined, 1);
+
+    expect(Object.keys(localStorage)).toEqual([
+      "container-image-scans:CVES#old",
     ]);
   });
 
@@ -129,6 +139,6 @@ describe("load", () => {
     });
     send.mockResolvedValueOnce({ Items: [{ sk: "4" }] });
 
-    expect(await load("CVES#full")).toEqual([{ sk: "4" }]);
+    expect(await load("CVES#full", undefined, 1)).toEqual([{ sk: "4" }]);
   });
 });

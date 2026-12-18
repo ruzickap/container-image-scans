@@ -48,7 +48,9 @@
     // Taken before waiting, the group may change in the meantime
     const list = groupScans.filter((s) => s.vendor === vendor);
     await after;
-    const cves = await Promise.all(list.map((s) => load<Cve>(s.cves_pk)));
+    const cves = await Promise.all(
+      list.map((s) => load<Cve>(s.cves_pk, undefined, s.cve_total)),
+    );
     return overlap(
       mergeCves(Object.fromEntries(list.map((s, i) => [s.scanner, cves[i]]))),
       list.map((s) => s.scanner),
