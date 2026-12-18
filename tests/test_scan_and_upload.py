@@ -594,8 +594,8 @@ def test_image_metadata(
 
 
 def test_build_digest() -> None:
-    """The build of the platform, the variant only when known."""
-    builds = (("amd64", ""), ("arm64", "v8"), ("arm", "v7"), ("unknown", ""))
+    """The build of the platform, the variant only when known and unique."""
+    builds = (("amd64", ""), ("arm64", "v8"), ("arm", "v7"), ("arm", "v6"))
     index = {
         "manifests": [
             {
@@ -608,7 +608,7 @@ def test_build_digest() -> None:
     }
     assert sau.build_digest(index, "i", "linux/arm64") == "sha256:arm64v8"
     assert sau.build_digest(index, "i", "linux/arm/v7") == "sha256:armv7"
-    assert not sau.build_digest(index, "i", "linux/arm/v6")
+    assert not sau.build_digest(index, "i", "linux/arm")  # v7 or v6
     assert not sau.build_digest(index, "i", "linux/s390x")
 
 

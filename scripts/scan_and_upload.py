@@ -447,19 +447,20 @@ def build_digest(manifest: dict[str, Any], digest: str, platform: str) -> str:
     manifest: `docker manifest inspect` of the image digest - an image
     index lists a build per platform, a single-platform image is the
     build itself. platform: os/architecture[/variant], the variant is
-    compared only when set (docker image inspect leaves out arm64 "v8").
+    compared only when set (docker image inspect leaves out arm64 "v8") -
+    then more builds can match: "" as the pulled one is unknown.
     """
     if "manifests" not in manifest:
         return digest
     os_name, arch, *variant = platform.split("/")
-    for entry in manifest["manifests"]:
-        found = entry.get("platform") or {}
-        if (found.get("os"), found.get("architecture")) == (
-            os_name,
-            arch,
-        ) and (not variant or found.get("variant") == variant[0]):
-            return str(entry.get("digest") or "")
-    return ""
+    found = [
+        str(entry.get("digest") or "")
+        for entry in manifest["manifests"]
+        for build in [entry.get("platform") or {}]
+        if (build.get("os"), build.get("architecture")) == (os_name, arch)
+        and (not variant or build.get("variant") == variant[0])
+    ]
+    return found[0] if len(found) == 1 else ""
 
 
 def image_metadata(image: str) -> dict[str, Any]:
