@@ -72,67 +72,74 @@ php:
 ```text
 images.yml
 ├── python · Python interpreter
-│   ├── docker       docker.io/python:alpine                        Docker Official Image on Alpine Linux (musl)
-│   ├── docker-slim  docker.io/python:slim                          Docker Official Image on Debian (slim variant)
-│   ├── dhi          dhi.io/python:3                                Docker Hardened Image on Debian - minimal, no shell
-│   ├── distroless   gcr.io/distroless/python3:latest               Google distroless on Debian - no shell, no package manager
-│   ├── chainguard   cgr.dev/chainguard/python:latest               Chainguard Image on Wolfi OS - minimal, no shell
-│   └── hummingbird  quay.io/hummingbird/python:latest              Red Hat Hardened Image (Project Hummingbird) - distroless
+│   ├── docker       docker.io/python:alpine                           Docker Official Image on Alpine Linux (musl)
+│   ├── docker-slim  docker.io/python:slim                             Docker Official Image on Debian (slim variant)
+│   ├── dhi          dhi.io/python:3                                   Docker Hardened Image on Debian - minimal, no shell
+│   ├── aikido       public.ecr.aws/aikido-dev/python:3-alpine         Aikido Image - Docker Official Image on Alpine, patched CVEs
+│   ├── distroless   gcr.io/distroless/python3:latest                  Google distroless on Debian - no shell, no package manager
+│   ├── chainguard   cgr.dev/chainguard/python:latest                  Chainguard Image on Wolfi OS - minimal, no shell
+│   └── hummingbird  quay.io/hummingbird/python:latest                 Red Hat Hardened Image (Project Hummingbird) - distroless
 │
 ├── node · Node.js JavaScript runtime
-│   ├── docker       docker.io/node:alpine                          Docker Official Image on Alpine Linux (musl)
-│   ├── docker-slim  docker.io/node:slim                            Docker Official Image on Debian (slim variant)
-│   ├── dhi          dhi.io/node:26                                 Docker Hardened Image on Debian - minimal, no shell
-│   ├── chainguard   cgr.dev/chainguard/node:latest                 Chainguard Image on Wolfi OS - minimal, no shell
-│   ├── hummingbird  quay.io/hummingbird/nodejs:latest              Red Hat Hardened Image (Project Hummingbird) - distroless
-│   └── suse         registry.suse.com/bci/nodejs:latest            SUSE Base Container Image (BCI) on SUSE Linux Enterprise
+│   ├── docker       docker.io/node:alpine                             Docker Official Image on Alpine Linux (musl)
+│   ├── docker-slim  docker.io/node:slim                               Docker Official Image on Debian (slim variant)
+│   ├── dhi          dhi.io/node:26                                    Docker Hardened Image on Debian - minimal, no shell
+│   ├── aikido       public.ecr.aws/aikido-dev/node:alpine             Aikido Image - Docker Official Image on Alpine, patched CVEs
+│   ├── chainguard   cgr.dev/chainguard/node:latest                    Chainguard Image on Wolfi OS - minimal, no shell
+│   ├── hummingbird  quay.io/hummingbird/nodejs:latest                 Red Hat Hardened Image (Project Hummingbird) - distroless
+│   └── suse         registry.suse.com/bci/nodejs:latest               SUSE Base Container Image (BCI) on SUSE Linux Enterprise
 │
 ├── php · PHP interpreter
-│   ├── docker       docker.io/php:alpine                           Docker Official Image on Alpine Linux (musl), PHP CLI
-│   ├── dhi          dhi.io/php:8                                   Docker Hardened Image on Debian - minimal, no shell, PHP CLI
-│   ├── chainguard   cgr.dev/chainguard/php:latest                  Chainguard Image on Wolfi OS - minimal, no shell
-│   ├── hummingbird  quay.io/hummingbird/php:latest                 Red Hat Hardened Image (Project Hummingbird) - distroless
-│   └── suse         registry.suse.com/bci/php:latest               SUSE Base Container Image (BCI) on SUSE Linux Enterprise
+│   ├── docker       docker.io/php:alpine                              Docker Official Image on Alpine Linux (musl), PHP CLI
+│   ├── dhi          dhi.io/php:8                                      Docker Hardened Image on Debian - minimal, no shell, PHP CLI
+│   ├── aikido       public.ecr.aws/aikido-dev/php:alpine              Aikido Image - Docker Official Image on Alpine, patched CVEs
+│   ├── chainguard   cgr.dev/chainguard/php:latest                     Chainguard Image on Wolfi OS - minimal, no shell
+│   ├── hummingbird  quay.io/hummingbird/php:latest                    Red Hat Hardened Image (Project Hummingbird) - distroless
+│   └── suse         registry.suse.com/bci/php:latest                  SUSE Base Container Image (BCI) on SUSE Linux Enterprise
 │
 ├── nginx · nginx web server and reverse proxy
-│   ├── docker       docker.io/nginx:alpine                         Docker Official Image on Alpine Linux (mainline release)
-│   ├── dhi          dhi.io/nginx:1                                 Docker Hardened Image on Debian - minimal, no shell
-│   ├── chainguard   cgr.dev/chainguard/nginx:latest                Chainguard Image on Wolfi OS - minimal, no shell
-│   ├── hummingbird  quay.io/hummingbird/nginx:latest               Red Hat Hardened Image (Project Hummingbird) - distroless
-│   ├── suse         registry.suse.com/suse/nginx:latest            SUSE application image on SUSE Linux Enterprise
-│   └── ubuntu       docker.io/ubuntu/nginx:latest                  Canonical image on Ubuntu LTS
+│   ├── docker       docker.io/nginx:alpine                            Docker Official Image on Alpine Linux (mainline release)
+│   ├── dhi          dhi.io/nginx:1                                    Docker Hardened Image on Debian - minimal, no shell
+│   ├── aikido       public.ecr.aws/aikido-dev/nginx:stable-alpine     Aikido Image - Docker Official Image on Alpine (stable), patched CVEs
+│   ├── chainguard   cgr.dev/chainguard/nginx:latest                   Chainguard Image on Wolfi OS - minimal, no shell
+│   ├── hummingbird  quay.io/hummingbird/nginx:latest                  Red Hat Hardened Image (Project Hummingbird) - distroless
+│   ├── suse         registry.suse.com/suse/nginx:latest               SUSE application image on SUSE Linux Enterprise
+│   └── ubuntu       docker.io/ubuntu/nginx:latest                     Canonical image on Ubuntu LTS
 │
 ├── ruby · Ruby interpreter
-│   ├── docker       docker.io/ruby:alpine                          Docker Official Image on Alpine Linux (musl)
-│   ├── docker-slim  docker.io/ruby:slim                            Docker Official Image on Debian (slim variant)
-│   ├── dhi          dhi.io/ruby:4                                  Docker Hardened Image on Debian - minimal, no shell
-│   ├── chainguard   cgr.dev/chainguard/ruby:latest                 Chainguard Image on Wolfi OS - minimal, no shell
-│   ├── hummingbird  quay.io/hummingbird/ruby:latest                Red Hat Hardened Image (Project Hummingbird) - distroless
-│   └── suse         registry.suse.com/bci/ruby:latest              SUSE Base Container Image (BCI) on SUSE Linux Enterprise
+│   ├── docker       docker.io/ruby:alpine                             Docker Official Image on Alpine Linux (musl)
+│   ├── docker-slim  docker.io/ruby:slim                               Docker Official Image on Debian (slim variant)
+│   ├── dhi          dhi.io/ruby:4                                     Docker Hardened Image on Debian - minimal, no shell
+│   ├── aikido       public.ecr.aws/aikido-dev/ruby:slim               Aikido Image - Docker Official Image on Debian (slim), patched CVEs
+│   ├── chainguard   cgr.dev/chainguard/ruby:latest                    Chainguard Image on Wolfi OS - minimal, no shell
+│   ├── hummingbird  quay.io/hummingbird/ruby:latest                   Red Hat Hardened Image (Project Hummingbird) - distroless
+│   └── suse         registry.suse.com/bci/ruby:latest                 SUSE Base Container Image (BCI) on SUSE Linux Enterprise
 │
 ├── java · Java runtime (OpenJDK distributions)
-│   ├── temurin      docker.io/eclipse-temurin:latest               Eclipse Temurin JDK (Adoptium) - Docker Official Image on Ubuntu
-│   ├── corretto     docker.io/amazoncorretto:latest                Amazon Corretto JDK - Amazon's OpenJDK build
-│   ├── dhi          dhi.io/eclipse-temurin:25                      Docker Hardened Image - Eclipse Temurin JRE on Debian, no shell
-│   ├── chainguard   cgr.dev/chainguard/jre:latest                  Chainguard JRE on Wolfi OS - minimal, no shell
-│   ├── hummingbird  quay.io/hummingbird/openjdk:latest             Red Hat Hardened Image (Project Hummingbird) - distroless
-│   └── suse         registry.suse.com/bci/openjdk:latest           SUSE Base Container Image (BCI) on SUSE Linux Enterprise
+│   ├── temurin      docker.io/eclipse-temurin:latest                  Eclipse Temurin JDK (Adoptium) - Docker Official Image on Ubuntu
+│   ├── corretto     docker.io/amazoncorretto:latest                   Amazon Corretto JDK - Amazon's OpenJDK build
+│   ├── dhi          dhi.io/eclipse-temurin:25                         Docker Hardened Image - Eclipse Temurin JRE on Debian, no shell
+│   ├── aikido       public.ecr.aws/aikido-dev/eclipse-temurin:25-jre  Aikido Image - Eclipse Temurin JRE on Ubuntu, patched CVEs
+│   ├── chainguard   cgr.dev/chainguard/jre:latest                     Chainguard JRE on Wolfi OS - minimal, no shell
+│   ├── hummingbird  quay.io/hummingbird/openjdk:latest                Red Hat Hardened Image (Project Hummingbird) - distroless
+│   └── suse         registry.suse.com/bci/openjdk:latest              SUSE Base Container Image (BCI) on SUSE Linux Enterprise
 │
 ├── dotnet · ASP.NET Core runtime
-│   ├── microsoft    mcr.microsoft.com/dotnet/aspnet:latest         Microsoft official image on Debian
-│   ├── dhi          dhi.io/aspnetcore:11                           Docker Hardened Image on Debian - minimal, no shell
-│   ├── chainguard   cgr.dev/chainguard/aspnet-runtime:latest       Chainguard Image on Wolfi OS - minimal, no shell
-│   └── hummingbird  quay.io/hummingbird/aspnet-runtime:latest      Red Hat Hardened Image (Project Hummingbird) - distroless
+│   ├── microsoft    mcr.microsoft.com/dotnet/aspnet:latest            Microsoft official image on Debian
+│   ├── dhi          dhi.io/aspnetcore:11                              Docker Hardened Image on Debian - minimal, no shell
+│   ├── chainguard   cgr.dev/chainguard/aspnet-runtime:latest          Chainguard Image on Wolfi OS - minimal, no shell
+│   └── hummingbird  quay.io/hummingbird/aspnet-runtime:latest         Red Hat Hardened Image (Project Hummingbird) - distroless
 │
 └── base · Minimal base OS images
-    ├── alpine       docker.io/alpine:latest                        Alpine Linux - Docker Official Image (musl, BusyBox)
-    ├── debian       docker.io/debian:stable-slim                   Debian stable - Docker Official Image (slim variant)
-    ├── ubuntu       docker.io/ubuntu:latest                        Ubuntu LTS - Docker Official Image
-    ├── amazonlinux  public.ecr.aws/amazonlinux/amazonlinux:latest  Amazon Linux - official image from Amazon ECR Public
-    ├── distroless   gcr.io/distroless/static:latest                Google distroless static - for static binaries, no libc
-    ├── dhi          dhi.io/debian-base:trixie                      Docker Hardened Image - minimal Debian base
-    ├── chainguard   cgr.dev/chainguard/static:latest               Chainguard static on Wolfi OS - for static binaries
-    └── hummingbird  quay.io/hummingbird/core-runtime:latest        Red Hat Hardened Image (Project Hummingbird) - minimal runtime
+    ├── alpine       docker.io/alpine:latest                           Alpine Linux - Docker Official Image (musl, BusyBox)
+    ├── debian       docker.io/debian:stable-slim                      Debian stable - Docker Official Image (slim variant)
+    ├── ubuntu       docker.io/ubuntu:latest                           Ubuntu LTS - Docker Official Image
+    ├── amazonlinux  public.ecr.aws/amazonlinux/amazonlinux:latest     Amazon Linux - official image from Amazon ECR Public
+    ├── distroless   gcr.io/distroless/static:latest                   Google distroless static - for static binaries, no libc
+    ├── dhi          dhi.io/debian-base:trixie                         Docker Hardened Image - minimal Debian base
+    ├── aikido       public.ecr.aws/aikido-dev/debian:trixie-slim      Aikido Image - Debian trixie (slim), patched CVEs
+    ├── chainguard   cgr.dev/chainguard/static:latest                  Chainguard static on Wolfi OS - for static binaries
+    └── hummingbird  quay.io/hummingbird/core-runtime:latest           Red Hat Hardened Image (Project Hummingbird) - minimal runtime
 ```
 
 Keep this tree in sync with `images.yml`.
