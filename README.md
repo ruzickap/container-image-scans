@@ -191,6 +191,17 @@ the scan.
   creation date of the image (`docker image inspect`), `cve_fixable` the
   CVEs with a fixed version, `top_fixable` (`LATEST` only) the worst 8 of
   them - the dashboard popup reads no CVE partition
+- `image_platform` / `image_platform_digest` (`LATEST` and `HISTORY`) are
+  the pulled - so scanned - build of a multi-platform image (e.g.
+  `linux/arm64` on the nightly runner) and its digest from the image index
+  (`docker manifest inspect`); `image_digest` is of the image index (all
+  platforms). The dashboard shows both
+- Docker Hardened Images also have `image_definition` in `LATEST` and
+  `HISTORY` (label `com.docker.dhi.definition`, e.g.
+  `image/python/debian-13/3.15`) - the Docker Hub CVE page of the image
+  needs it. The dashboard links the vendor CVE pages of Docker Hardened,
+  Chainguard and Aikido Images, and of Docker Official Images (Docker Hub,
+  by the scanned build)
 - The dashboard queries `pk = LATEST` for the overview, `HISTORY#<group>`
   (sort key range = time range) for the charts and the raw data of a day,
   `pk = cves_pk` for the CVEs of one scan and `LIFECYCLE#...` for how long

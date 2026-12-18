@@ -20,6 +20,7 @@
     barSeries,
     sameImage,
       scannerName,
+    vendorCvesUrl,
   } from "../lib/data";
   import {
     load,
@@ -207,6 +208,8 @@
     {:else}
       {@const current = list[0]}
       {@const ref = pinned(current.image, current.image_digest)}
+      {@const cvesUrl = vendorCvesUrl(current)}
+      {@const build = current.image_platform_digest}
       <article class="card head">
         <div>
           <p class="muted crumbs">
@@ -219,10 +222,38 @@
             <button type="button" class="chip" onclick={() => copy(`docker pull ${ref}`)}
               >{copied ? "Copied" : "Copy"}</button
             >
+            {#if cvesUrl}
+              <a
+                class="chip"
+                href={cvesUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={cvesUrl.includes("sha256-")
+                  ? "CVEs of the scanned image on the vendor's site"
+                  : "CVEs on the vendor's site - of their latest image, not always the scanned tag"}
+                >Vendor CVEs</a
+              >
+            {/if}
           </div>
+          {#if current.image_platform && build}
+            <p
+              class="muted scanned"
+              title="Other platforms can have other packages and CVEs"
+            >
+              Scanned: the <strong>{current.image_platform}</strong> build
+              <code title={build}>{shortDigest(build)}</code> of this image -
+              <code>docker pull --platform {current.image_platform} {ref}</code>
+              gets exactly it.
+            </p>
+          {/if}
         </div>
         <dl class="meta">
-          <dt>Digest</dt>
+          <dt>
+            <HeaderTip
+              label="Digest"
+              text="Of the image index: the builds of all platforms, docker pull picks the one of your computer"
+            />
+          </dt>
           <dd class="mono" title={current.image_digest}>
             {shortDigest(current.image_digest)}
           </dd>
@@ -454,6 +485,11 @@
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 0.3rem 0.7rem;
+  }
+
+  .scanned {
+    margin: 0.5rem 0 0;
+    font-size: 0.85rem;
   }
 
   .meta {

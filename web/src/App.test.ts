@@ -219,6 +219,103 @@ describe("App", () => {
     // Removed CVE: 7 days in the image, 6 days from the fix
     expect(rows(removed, 0, 1)).toEqual([["CVE-9"]]);
     expect(rows(removed, 6, 2)).toEqual([["7", "6"]]);
+    // Scans before the scanned build was stored: no Docker Hub CVE link
+    expect(
+      screen.queryByRole("link", { name: "Vendor CVEs" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Scanned:/)).not.toBeInTheDocument();
+  });
+
+  it("shows which build of the image was scanned", async () => {
+    location.hash = "#/image/python/docker";
+    data({
+      LATEST: [
+        {
+          ...scan("python", "docker", "trivy"),
+          image_platform: "linux/arm64",
+          image_platform_digest: "sha256:aaaabbbbccccdddd",
+        },
+      ],
+    });
+    render(App);
+
+    expect(await screen.findByText(/Scanned:/)).toHaveTextContent(
+      "Scanned: the linux/arm64 build aaaabbbbcccc of this image - docker pull --platform linux/arm64 docker.io/python@sha256:0123456789abcdef gets exactly it.",
+    );
+    const link = screen.getByRole("link", { name: "Vendor CVEs" });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://hub.docker.com/layers/library/python/docker/images/sha256-aaaabbbbccccdddd",
+    );
+    expect(link).toHaveAttribute(
+      "title",
+      "CVEs of the scanned image on the vendor's site",
+    );
+  });
+
+  it("does not show the index digest as the scanned build", async () => {
+    location.hash = "#/image/python/docker";
+    // docker manifest inspect failed: platform known, build digest not
+    data({
+      LATEST: [
+        {
+          ...scan("python", "docker", "trivy"),
+          image_platform: "linux/arm64",
+          image_platform_digest: "",
+        },
+      ],
+    });
+    render(App);
+
+    expect(
+      await screen.findByRole("heading", { name: "docker.io/python:docker" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Scanned:/)).not.toBeInTheDocument();
+  });
+
+  it("links the CVE page of the image vendor", async () => {
+    location.hash = "#/image/python/dhi";
+    data({
+      LATEST: [
+        {
+          ...scan("python", "dhi", "trivy"),
+          image: "dhi.io/python:3",
+          image_definition: "image/python/debian-13/3.15",
+        },
+      ],
+    });
+    render(App);
+
+    const link = await screen.findByRole("link", { name: "Vendor CVEs" });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://hub.docker.com/hardened-images/catalog/dhi/python/images/python%2Fdebian-13%2F3.15/sha256-0123456789abcdef/vulnerabilities",
+    );
+    // Only the DHI page is of the scanned digest
+    expect(link).toHaveAttribute(
+      "title",
+      "CVEs of the scanned image on the vendor's site",
+    );
+  });
+
+  it("says when the vendor CVE page is of another image", async () => {
+    location.hash = "#/image/python/chainguard";
+    data({
+      LATEST: [
+        {
+          ...scan("python", "chainguard", "trivy"),
+          image: "cgr.dev/chainguard/python:latest",
+        },
+      ],
+    });
+    render(App);
+
+    expect(
+      await screen.findByRole("link", { name: "Vendor CVEs" }),
+    ).toHaveAttribute(
+      "title",
+      "CVEs on the vendor's site - of their latest image, not always the scanned tag",
+    );
   });
 
   it("shows only the last selected image when an earlier answer comes later", async () => {

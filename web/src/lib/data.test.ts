@@ -17,6 +17,7 @@ import {
   registryUrl,
   sameImage,
   scannerName,
+  vendorCvesUrl,
   withLatest,
 } from "./data";
 import type { Cve, History, Lifecycle } from "./dynamodb";
@@ -301,6 +302,43 @@ describe("data", () => {
     );
     expect(registryUrl("localhost:5000/app")).toBeUndefined();
     expect(registryUrl("alpine:latest")).toBeUndefined();
+  });
+
+  it("links the vendor CVE pages", () => {
+    const url = (image: string, more: Partial<History> = {}) =>
+      vendorCvesUrl({ ...history("2026-11-20"), image, ...more });
+    expect(url("cgr.dev/chainguard/nginx:latest")).toBe(
+      "https://images.chainguard.dev/directory/image/nginx/vulnerabilities",
+    );
+    expect(url("public.ecr.aws/aikido-dev/node:alpine")).toBe(
+      "https://images.aikido.dev/images/node",
+    );
+    const dhi = { image_definition: "image/python/debian-13/3.15" };
+    expect(url("dhi.io/python:3", { ...dhi, image_digest: "sha256:ab" })).toBe(
+      "https://hub.docker.com/hardened-images/catalog/dhi/python/images/python%2Fdebian-13%2F3.15/sha256-ab/vulnerabilities",
+    );
+    // Docker Hub: the page of the scanned build
+    const build = { image_platform_digest: "sha256:arm" };
+    expect(url("docker.io/python:alpine", build)).toBe(
+      "https://hub.docker.com/layers/library/python/alpine/images/sha256-arm",
+    );
+    expect(url("docker.io/library/python:alpine", build)).toBe(
+      "https://hub.docker.com/layers/library/python/alpine/images/sha256-arm",
+    );
+    // No CVE list on Docker Hub for other publishers
+    expect(url("docker.io/ubuntu/nginx:latest", build)).toBeUndefined();
+    // Scans before the definition / build was stored, unknown digest, others
+    expect(url("dhi.io/python:3")).toBeUndefined();
+    expect(
+      url("dhi.io/python:3", { ...dhi, image_digest: "unknown" }),
+    ).toBeUndefined();
+    expect(url("docker.io/python:alpine")).toBeUndefined();
+    expect(
+      url("docker.io/python:alpine", { image_platform_digest: "" }),
+    ).toBeUndefined();
+    expect(
+      url("public.ecr.aws/amazonlinux/amazonlinux:latest", build),
+    ).toBeUndefined();
   });
 
   it("knows when scans are of different image versions", () => {

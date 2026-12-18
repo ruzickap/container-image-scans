@@ -371,6 +371,8 @@ def test_scan_items() -> None:
         "image_digest": "sha256:0",
         "image_size": 1234,
         "image_created": "2026-11-19T10:00:00Z",
+        "image_platform": "",
+        "image_platform_digest": "",
         "scanned_at": "2026-11-20T00:00:00Z",
         "cves_pk": cves_pk,
         "cve_total": 2,
@@ -402,6 +404,16 @@ def test_scan_items() -> None:
             }
         ],
     }
+
+
+def test_scan_items_definition() -> None:
+    """The DHI definition is stored only when the image has one."""
+    image = sau.Image("python", "Python", "dhi", "dhi.io/python:3", "Doc")
+    info = INFO | {"definition": "image/python/debian-13/3.15"}
+    items = sau.scan_items(image, "trivy", info, [], "2026-11-20T00:00:00Z")
+    assert [item["image_definition"] for item in items] == [
+        "image/python/debian-13/3.15"
+    ] * 2
 
 
 def cve(cve_id: str, fixed_version: str = "") -> sau.CVE:
@@ -529,6 +541,29 @@ def test_lifecycle_items() -> None:
             },
         ),
         (0, '{"RepoDigests": []}', {"digest": "unknown", "size": 0}),
+        # The fake run() answers docker manifest inspect with the same JSON:
+        # an image index, then a single-platform image (= its own build)
+        (
+            0,
+            (
+                '{"RepoDigests": ["a/b@sha256:i"], "Os": "linux",'
+                ' "Architecture": "arm64", "manifests": [{"digest":'
+                ' "sha256:arm", "platform": {"os": "linux",'
+                ' "architecture": "arm64", "variant": "v8"}}]}'
+            ),
+            {"digest": "sha256:i", "size": 0, "platform": "linux/arm64"}
+            | {"platform_digest": "sha256:arm"},
+        ),
+        (
+            0,
+            (
+                '{"RepoDigests": ["a/b@sha256:i"], "Os": "linux",'
+                ' "Architecture": "arm64", "Variant": null, "Config":'
+                ' {"Labels": {"com.docker.dhi.definition": "image/x/3"}}}'
+            ),
+            {"digest": "sha256:i", "size": 0, "platform": "linux/arm64"}
+            | {"platform_digest": "sha256:i", "definition": "image/x/3"},
+        ),
         (0, "not json", {"digest": "unknown", "size": 0}),
         (0, "[]", {"digest": "unknown", "size": 0}),
         (1, "", {"digest": "unknown", "size": 0}),
@@ -549,7 +584,32 @@ def test_image_metadata(
         ),
     )
 
-    assert sau.image_metadata("alpine") == {"created": "", **expected}
+    assert sau.image_metadata("alpine") == {
+        "created": "",
+        "definition": "",
+        "platform": "",
+        "platform_digest": "",
+        **expected,
+    }
+
+
+def test_build_digest() -> None:
+    """The build of the platform, the variant only when known and unique."""
+    builds = (("amd64", ""), ("arm64", "v8"), ("arm", "v7"), ("arm", "v6"))
+    index = {
+        "manifests": [
+            {
+                "digest": f"sha256:{arch}{variant}",
+                "platform": {"os": "linux", "architecture": arch}
+                | ({"variant": variant} if variant else {}),
+            }
+            for arch, variant in builds
+        ]
+    }
+    assert sau.build_digest(index, "i", "linux/arm64") == "sha256:arm64v8"
+    assert sau.build_digest(index, "i", "linux/arm/v7") == "sha256:armv7"
+    assert not sau.build_digest(index, "i", "linux/arm")  # v7 or v6
+    assert not sau.build_digest(index, "i", "linux/s390x")
 
 
 class FakeTable:
@@ -828,7 +888,13 @@ def fake_main(
     monkeypatch.setattr(
         sau,
         "image_metadata",
-        lambda _: {"digest": "sha256:0", "size": 1, "created": ""},
+        lambda _: {
+            "digest": "sha256:0",
+            "size": 1,
+            "created": "",
+            "platform": "linux/arm64",
+            "platform_digest": "sha256:1",
+        },
     )
     monkeypatch.setattr(
         sau,
