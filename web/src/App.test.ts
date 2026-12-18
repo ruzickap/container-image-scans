@@ -563,7 +563,9 @@ describe("App", () => {
     expect(title.style.getPropertyValue("--right")).toBe(
       `${innerWidth - 240 - 8}px`,
     );
-    expect(load).not.toHaveBeenCalledWith("CVES#python#docker#trivy");
+    expect(load.mock.calls.map(([pk]) => pk)).not.toContain(
+      "CVES#python#docker#trivy",
+    );
     await userEvent.click(button);
 
     // grype, trivy totals, then found by all, only grype, only trivy, differs

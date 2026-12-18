@@ -53,11 +53,11 @@
     ),
   );
 
-  function toggle(pk: string) {
+  function toggle(pk: string, total?: number) {
     if (partitions.has(pk)) {
       partitions.delete(pk);
     } else {
-      partitions.set(pk, load<unknown>(pk));
+      partitions.set(pk, load<unknown>(pk, undefined, total));
     }
   }
 </script>
@@ -102,7 +102,8 @@
                 type="button"
                 class="chip"
                 aria-pressed={partitions.has(item.cves_pk)}
-                onclick={() => toggle(item.cves_pk)}>CVES partition</button
+                onclick={() => toggle(item.cves_pk, item.cve_total)}
+                >CVES partition</button
               >
               <button
                 type="button"

@@ -857,8 +857,12 @@ def test_main_uploads_good_scans_and_reports_failures(
     latest = [item["sk"] for item in table.items if item["pk"] == "LATEST"]
     assert latest == ["base#good#trivy", "base#half#trivy"]
     days = [item for item in table.items if item["pk"] == "DAYS"]
-    assert len(days) == 1
+    # Written at the start, again with finished_at after all uploads
+    assert [day["sk"] for day in days] == [days[0]["sk"]] * 2
     assert len(days[0]["sk"]) == len("2026-11-20")
+    assert "finished_at" not in days[0]
+    assert days[1]["finished_at"] >= days[1]["sk"]
+    assert table.events[-1] == ("put", days[1]["sk"])
     summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
     assert summary in capsys.readouterr().out
     assert "| `good:latest` | trivy | " in summary

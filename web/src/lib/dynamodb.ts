@@ -103,47 +103,131 @@ export async function query<T>(
   return items;
 }
 
-// query() with a cache - the data changes once a day and the table has only 2 RCU
-const cache = new Map<string, Promise<unknown[]>>();
+// Browser Cache Storage: "<PREFIX>cves" keeps the CVES partitions (they
+// never change), "<PREFIX><finished_at>" the rest until the next upload run
+const PREFIX = "container-image-scans-";
+const CVES = `${PREFIX}cves`;
+// shortcut: all stored CVES partitions are dropped above this count (~16 MB),
+// keep the recently used ones if visitors read more than that
+const CVES_MAX = 200;
 
-// CVES#... partitions never change - kept in localStorage across visits, max.
-// 1M characters: all ruzickap.github.io pages share the ~5 MB of the origin
-const STORED = "container-image-scans:";
-const STORED_MAX = 1_000_000;
+// finished_at of the newest finished upload run (DAYS item), memoized.
+// Undefined during a run or within a minute after it (eventually consistent
+// reads may still return older items) - then nothing but CVES is stored.
+let finished: Promise<string | undefined> | undefined;
 
-function fromStorage<T>(pk: string): T[] | undefined {
+function finishedRun(): Promise<string | undefined> {
+  // Reads start after this - the minute counts from here, not from the answer
+  const started = Date.now();
+  finished ??= db
+    .send(
+      new QueryCommand({
+        TableName: TABLE,
+        KeyConditionExpression: "pk = :pk",
+        ExpressionAttributeValues: { ":pk": "DAYS" },
+        ScanIndexForward: false,
+        Limit: 1,
+      }),
+    )
+    .then(async (page) => {
+      const at = page.Items?.[0]?.finished_at as string | undefined;
+      if (!at || started - Date.parse(at) < 60_000) {
+        return undefined;
+      }
+      // Data of older runs is not read again
+      for (const name of await caches.keys()) {
+        if (name.startsWith(PREFIX) && name !== CVES && name !== PREFIX + at) {
+          await caches.delete(name);
+        }
+      }
+      return at;
+    })
+    .catch(() => undefined);
+  return finished;
+}
+
+// Cache Storage needs a URL per item
+const url = (key: string) =>
+  `https://${TABLE}.invalid/${encodeURIComponent(key)}`;
+
+async function fromCache(
+  name: string,
+  key: string,
+): Promise<unknown[] | undefined> {
   try {
-    const value = localStorage.getItem(STORED + pk);
-    return value ? (JSON.parse(value) as T[]) : undefined;
+    const items: unknown = await (
+      await (await caches.open(name)).match(url(key))
+    )?.json();
+    return Array.isArray(items) ? items : undefined;
   } catch {
     return undefined;
   }
 }
 
-function toStorage(pk: string, items: unknown[]) {
+async function toCache(name: string, key: string, items: unknown[]) {
   try {
-    const value = JSON.stringify(items);
-    if (value.length > STORED_MAX) {
+    const cache = await caches.open(name);
+    if (name === CVES && (await cache.keys()).length >= CVES_MAX) {
+      await caches.delete(name);
       return;
     }
-    const keys = Object.keys(localStorage).filter((key) =>
-      key.startsWith(STORED),
-    );
-    const used = keys.reduce(
-      (sum, key) => sum + (localStorage.getItem(key)?.length ?? 0),
-      0,
-    );
-    if (used + value.length > STORED_MAX) {
-      keys.forEach((key) => localStorage.removeItem(key));
-    }
-    localStorage.setItem(STORED + pk, value);
+    await cache.put(url(key), new Response(JSON.stringify(items)));
   } catch {
-    // Storage full or disabled - the partition is just not kept
+    // Cache Storage full or not available (e.g. private mode)
   }
 }
 
-// total: number of items of a complete CVES partition (cve_total of its scan)
-// - only such partitions are kept, an eventually consistent read may miss some
+// A key cached for any run - without it the query need not wait for the run
+async function cachedAnywhere(key: string): Promise<boolean> {
+  try {
+    return (await caches.match(url(key))) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+// Items from the browser cache or from DynamoDB (then cached).
+// total: cve_total of the scan of a CVES partition - only a complete one is
+// kept, an eventually consistent read may miss items
+async function read<T>(
+  key: string,
+  pk: string,
+  skRange?: [string, string],
+  total?: number,
+): Promise<T[]> {
+  const forever = total !== undefined && !skRange;
+  const run = forever ? undefined : finishedRun();
+  const early =
+    forever || (await cachedAnywhere(key)) ? undefined : query<T>(pk, skRange);
+  // Rejections are handled below, after the run is known
+  early?.catch(() => undefined);
+  const at = await run;
+  const name = forever ? CVES : at && PREFIX + at;
+  const complete = (items: unknown[]) => !forever || items.length === total;
+  const saved = name && !early ? await fromCache(name, key) : undefined;
+  if (saved && complete(saved)) {
+    return saved as T[];
+  }
+  const items = await (early ?? query<T>(pk, skRange));
+  if (name && complete(items)) {
+    await toCache(name, key, items);
+  }
+  return items;
+}
+
+// read() memoized per page view - a failed read is tried again next time
+const cache = new Map<string, Promise<unknown[]>>();
+
+// shortcut: removes the localStorage cache of the first version (Dec 2026),
+// delete in 2027
+try {
+  Object.keys(localStorage)
+    .filter((key) => key.startsWith(`${TABLE}:`))
+    .forEach((key) => localStorage.removeItem(key));
+} catch {
+  // localStorage not available
+}
+
 export function load<T>(
   pk: string,
   skRange?: [string, string],
@@ -151,24 +235,12 @@ export function load<T>(
 ): Promise<T[]> {
   const key = JSON.stringify([pk, skRange]);
   if (!cache.has(key)) {
-    const saved = total === undefined ? undefined : fromStorage<T>(pk);
-    // A failed query is tried again next time
     cache.set(
       key,
-      saved
-        ? Promise.resolve(saved)
-        : query<T>(pk, skRange).then(
-            (items) => {
-              if (items.length === total) {
-                toStorage(pk, items);
-              }
-              return items;
-            },
-            (error: unknown) => {
-              cache.delete(key);
-              throw error;
-            },
-          ),
+      read<T>(key, pk, skRange, total).catch((error: unknown) => {
+        cache.delete(key);
+        throw error;
+      }),
     );
   }
   return cache.get(key) as Promise<T[]>;

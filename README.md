@@ -48,7 +48,10 @@ flowchart LR
 
 There is no backend: the browser gets read-only guest credentials from
 Cognito and queries DynamoDB directly. Everything stays in the AWS Always
-Free tier.
+Free tier. The browser keeps what it read in its Cache Storage: `CVES`
+partitions for good (they never change), the rest until the next upload
+run finishes (`finished_at` of the newest `DAYS` item) - a repeated visit
+reads almost nothing from the table (2 RCU only).
 
 ## Container Images
 
@@ -167,7 +170,7 @@ the scan.
 | History     | `HISTORY#<group>`                              | `<scanned_at>#<vendor>#<scanner>` | Like the latest scan, without `group_description` and `image_description`                                                                                                                                                                                                                |
 | CVE         | `CVES#<group>#<vendor>#<scanner>#<scanned_at>` | `<CVE ID>#<package>`              | `cve_id`, `severity`, `description`, `url`, `package_name`, `installed_version`, `fixed_version`                                                                                                                                                                                         |
 | Lifecycle   | `LIFECYCLE#<group>#<vendor>#<scanner>`         | `<CVE ID>#<package>`              | `cve_id`, `severity`, `package_name`, `installed_version`, `fixed_version`, `first_seen` (first scan with the CVE), `fix_seen` (first scan with a fixed version), `removed_at` (first scan without the CVE)                                                                              |
-| Day         | `DAYS`                                         | `<YYYY-MM-DD>`                    | - (the days with scans, for the raw data day list)                                                                                                                                                                                                                                       |
+| Day         | `DAYS`                                         | `<YYYY-MM-DD>`                    | `finished_at` (when the run finished, the days are for the raw data day list)                                                                                                                                                                                                            |
 
 - `image_size` is the uncompressed size in bytes, `image_created` the
   creation date of the image (`docker image inspect`), `cve_fixable` the
@@ -183,7 +186,9 @@ the scan.
   partition and writes only new, newly fixable and removed CVEs. A CVE
   found again starts a new lifecycle, the finished one is kept with the
   sort key `<CVE ID>#<package>#<removed_at>`
-- Every upload run first adds its day to `DAYS`
+- Every upload run first adds its day to `DAYS`, after all uploads it
+  writes the item again with `finished_at` (the dashboard caches the data
+  until the next `finished_at`)
 - `HISTORY`, `LIFECYCLE` and `DAYS` exist since the dashboard redesign -
   older scans have only `LATEST` and `CVES` items
 - `LATEST` is keyed by group and vendor, not by the image name - a new
@@ -373,7 +378,7 @@ container-image-scans/
 │   │   ├── components/               # Views (Overview, Compare, Image, Scanners, Raw data), charts
 │   │   ├── lib/data.ts               # Pure data helpers (merging, statistics, routes)
 │   │   ├── lib/data.test.ts          # Tests: data helpers
-│   │   ├── lib/dynamodb.ts           # Cognito guest + DynamoDB queries (cached), types
+│   │   ├── lib/dynamodb.ts           # Cognito guest + DynamoDB queries (browser cache), types
 │   │   ├── lib/dynamodb.test.ts      # Tests: paged Query, cache (fake AWS client)
 │   │   ├── App.svelte                # Header, tabs, routing (#/<tab>/<group>/<vendor>)
 │   │   ├── App.test.ts               # Tests: rendering, routing, filters, safety
