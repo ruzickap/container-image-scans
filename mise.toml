@@ -1,5 +1,6 @@
 [tools]
 bun = "1.4.5"
+fnox = "1.52.0"
 grype = "0.122.1"
 trivy = "0.77.0"
 uv = "0.13.15"
@@ -12,13 +13,24 @@ checksum_url = 'https://downloads.wiz.io/v1/wizcli/{{ version }}/wizcli-{{ os(ma
 
 # ── Scanner tasks (Python via uv, scripts/scan_and_upload.py) ───
 
+[tasks."dhi:login"]
+description = "Log in to dhi.io (Docker Hardened Images) with the Docker Hub credentials from AWS SSM via fnox (AWS profile my-aws), skipped in CI"
+# CI logs in with docker/login-action; a failed login only fails the dhi.io pulls
+run = '''
+[ "${CI:-}" = "true" ] && exit 0
+fnox exec -- sh -c 'echo "${DOCKERHUB_CONTAINER_REGISTRY_PASSWORD}" | docker login dhi.io --username "${DOCKERHUB_CONTAINER_REGISTRY_USER}" --password-stdin' ||
+  echo "WARNING: dhi.io login failed - the dhi.io images will not be pulled"
+'''
+
 [tasks.scan]
 description = "Scan all container images and print CVE summary"
 run = "uv run --locked scripts/scan_and_upload.py scan"
+depends = ["dhi:login"]
 
 [tasks."scan:upload"]
 description = "Scan all images and upload results to DynamoDB (requires AWS credentials, e.g. AWS_PROFILE=my-aws)"
 run = "uv run --locked scripts/scan_and_upload.py upload"
+depends = ["dhi:login"]
 
 [tasks."scan:test"]
 description = "Run the scanner tests (pytest, no Docker / AWS needed)"

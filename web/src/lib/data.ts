@@ -298,6 +298,8 @@ export function registryUrl(image: string): string | undefined {
       return repo.includes("/") && !repo.startsWith("library/")
         ? `https://hub.docker.com/r/${repo}/tags?name=${name}`
         : `https://hub.docker.com/_/${repo.replace(/^library\//, "")}/tags?name=${name}`;
+    case "dhi.io":
+      return `https://hub.docker.com/hardened-images/catalog/dhi/${repo}`;
     case "quay.io":
       return `https://quay.io/repository/${repo}?tab=tags&tag=${name}`;
     case "cgr.dev":

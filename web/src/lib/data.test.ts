@@ -281,6 +281,9 @@ describe("data", () => {
     expect(registryUrl("docker.io/ubuntu/nginx:latest")).toBe(
       "https://hub.docker.com/r/ubuntu/nginx/tags?name=latest",
     );
+    expect(registryUrl("dhi.io/python:3")).toBe(
+      "https://hub.docker.com/hardened-images/catalog/dhi/python",
+    );
     expect(registryUrl("cgr.dev/chainguard/node:latest")).toBe(
       "https://images.chainguard.dev/directory/image/node/versions",
     );

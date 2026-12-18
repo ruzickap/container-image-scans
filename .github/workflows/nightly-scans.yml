@@ -46,6 +46,14 @@ jobs:
           # Needs max_session_duration >= 10800 on the IAM role
           role-duration-seconds: 10800
 
+      # Docker Hardened Images (dhi.io) need a Docker Hub login to pull
+      - name: Log in to dhi.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DOCKERHUB_CONTAINER_REGISTRY_USER }}
+          password: ${{ secrets.DOCKERHUB_CONTAINER_REGISTRY_PASSWORD }}
+
       - name: Run scans and upload results
         env:
           AIKIDO_API_KEY: ${{ secrets.AIKIDO_API_KEY }}
