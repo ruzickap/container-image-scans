@@ -175,6 +175,15 @@ async function toCache(name: string, key: string, items: unknown[]) {
   }
 }
 
+// A key cached for any run - without it the query need not wait for the run
+async function cachedAnywhere(key: string): Promise<boolean> {
+  try {
+    return (await caches.match(url(key))) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
 // Items from the browser cache or from DynamoDB (then cached).
 // total: cve_total of the scan of a CVES partition - only a complete one is
 // kept, an eventually consistent read may miss items
@@ -185,14 +194,19 @@ async function read<T>(
   total?: number,
 ): Promise<T[]> {
   const forever = total !== undefined && !skRange;
-  const at = forever ? undefined : await finishedRun();
+  const run = forever ? undefined : finishedRun();
+  const early =
+    forever || (await cachedAnywhere(key)) ? undefined : query<T>(pk, skRange);
+  // Rejections are handled below, after the run is known
+  early?.catch(() => undefined);
+  const at = await run;
   const name = forever ? CVES : at && PREFIX + at;
   const complete = (items: unknown[]) => !forever || items.length === total;
-  const saved = name ? await fromCache(name, key) : undefined;
+  const saved = name && !early ? await fromCache(name, key) : undefined;
   if (saved && complete(saved)) {
     return saved as T[];
   }
-  const items = await query<T>(pk, skRange);
+  const items = await (early ?? query<T>(pk, skRange));
   if (name && complete(items)) {
     await toCache(name, key, items);
   }

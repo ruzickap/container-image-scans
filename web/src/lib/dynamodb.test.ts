@@ -74,6 +74,8 @@ describe("load", () => {
   // Fake DynamoDB partitions, finished_at of the newest DAYS item, failing pks
   let partitions: Record<string, unknown[]>;
   let finishedAt: string | undefined;
+  // The DAYS query answers when it resolves
+  let days: Promise<void>;
   let failing: Set<string>;
   // Fake Cache Storage: cache name -> URL -> body
   let stores: Map<string, Map<string, string>>;
@@ -98,11 +100,13 @@ describe("load", () => {
   beforeEach(async () => {
     partitions = { LATEST: [{ sk: "a" }], "CVES#x": [{ sk: "1" }] };
     finishedAt = "2026-01-01T05:00:00Z";
+    days = Promise.resolve();
     failing = new Set();
     send.mockReset();
     send.mockImplementation(async ({ input }) => {
       const pk = input.ExpressionAttributeValues[":pk"];
       if (input.Limit === 1) {
+        await days;
         return { Items: [{ sk: "2026-01-01", finished_at: finishedAt }] };
       }
       if (failing.delete(pk)) {
@@ -126,6 +130,10 @@ describe("load", () => {
       },
       keys: async () => [...stores.keys()],
       delete: async (name: string) => stores.delete(name),
+      match: async (url: string) => {
+        const store = [...stores.values()].find((s) => s.has(url));
+        return store && new Response(store.get(url));
+      },
     });
     await reload();
   });
@@ -141,6 +149,21 @@ describe("load", () => {
     expect(await load("LATEST")).toEqual([{ sk: "a" }]);
     expect(await load("LATEST")).toEqual([{ sk: "a" }]);
     expect(queried()).toEqual(["LATEST", "LATEST"]);
+  });
+
+  it("does not wait for the DAYS check when nothing is cached", async () => {
+    let answer = () => {};
+    days = new Promise((resolve) => (answer = resolve));
+
+    const items = load("LATEST");
+    await vi.waitFor(() => expect(queried()).toEqual(["LATEST"]));
+    answer();
+
+    expect(await items).toEqual([{ sk: "a" }]);
+    // Cached with the run, the next page view reads nothing
+    await reload();
+    await load("LATEST");
+    expect(queried()).toEqual([]);
   });
 
   it("keeps the data until the next finished upload run", async () => {
