@@ -268,6 +268,15 @@ def scan_items(
         "image_digest": info["digest"],
         "image_size": info["size"],
         "image_created": info["created"],
+        # The pulled build of a multi-platform image ("" when unknown)
+        "image_platform": info.get("platform", ""),
+        "image_platform_digest": info.get("platform_digest", ""),
+        # Only Docker Hardened Images have one
+        **(
+            {"image_definition": info["definition"]}
+            if info.get("definition")
+            else {}
+        ),
         "scanned_at": scanned_at,
         "cves_pk": cves_pk,
         **{f"cve_{name}": count for name, count in counts.items()},
@@ -432,12 +441,36 @@ def read_report(path: Path) -> dict[str, Any]:
     return report if isinstance(report, dict) else {}
 
 
+def build_digest(manifest: dict[str, Any], digest: str, platform: str) -> str:
+    """Digest of the build of one platform ("" when not found).
+
+    manifest: `docker manifest inspect` of the image digest - an image
+    index lists a build per platform, a single-platform image is the
+    build itself. platform: os/architecture[/variant], the variant is
+    compared only when set (docker image inspect leaves out arm64 "v8").
+    """
+    if "manifests" not in manifest:
+        return digest
+    os_name, arch, *variant = platform.split("/")
+    for entry in manifest["manifests"]:
+        found = entry.get("platform") or {}
+        if (found.get("os"), found.get("architecture")) == (
+            os_name,
+            arch,
+        ) and (not variant or found.get("variant") == variant[0]):
+            return str(entry.get("digest") or "")
+    return ""
+
+
 def image_metadata(image: str) -> dict[str, Any]:
-    """Digest (sha256:... or "unknown"), size and creation of a pulled image.
+    """Digest (sha256:... or "unknown"), size, creation, DHI definition.
 
     size: uncompressed bytes (0 = unknown), created: ISO date ("" when
     unknown, reproducible builds use 1970-01-01 - then the OCI label
-    org.opencontainers.image.created is used when set).
+    org.opencontainers.image.created is used when set), definition: the
+    com.docker.dhi.definition label of Docker Hardened Images ("" if not
+    set, the Docker Hub CVE page needs it). platform / platform_digest:
+    the pulled (= scanned) build of a multi-platform image, "" if unknown.
     """
     result = run(
         ["docker", "image", "inspect", "--format", "{{json .}}", image]
@@ -448,17 +481,36 @@ def image_metadata(image: str) -> dict[str, Any]:
         data = {}
     if not isinstance(data, dict):
         data = {}
-    digest = str((data.get("RepoDigests") or [""])[0]).rpartition("@")[2]
+    reference = str((data.get("RepoDigests") or [""])[0])
+    digest = reference.rpartition("@")[2]
+    labels = (data.get("Config") or {}).get("Labels") or {}
     created = str(data.get("Created") or "")
     if created < "2000":
-        labels = (data.get("Config") or {}).get("Labels") or {}
         created = str(
             labels.get("org.opencontainers.image.created") or created
         )
+    platform = "/".join(
+        str(data[key])
+        for key in ("Os", "Architecture", "Variant")
+        if data.get(key)
+    )
+    platform_digest = ""
+    if digest and "/" in platform:
+        # One registry request: the image index with the build digests
+        result = run(["docker", "manifest", "inspect", reference])
+        try:
+            manifest = json.loads(result.stdout or "null")
+        except ValueError:
+            manifest = None
+        if not result.returncode and isinstance(manifest, dict):
+            platform_digest = build_digest(manifest, digest, platform)
     return {
         "digest": digest or "unknown",
         "size": int(data.get("Size") or 0),
         "created": created,
+        "definition": str(labels.get("com.docker.dhi.definition") or ""),
+        "platform": platform,
+        "platform_digest": platform_digest,
     }
 
 
@@ -681,6 +733,10 @@ def main() -> int:  # pylint: disable=too-many-locals
             continue
         metadata = image_metadata(image.image)
         print(f"💡 Digest: {metadata['digest']}")
+        print(
+            f"💡 Scanned build: {metadata['platform'] or 'unknown'} "
+            f"{metadata['platform_digest']}"
+        )
 
         with (
             tempfile.TemporaryDirectory() as workdir,

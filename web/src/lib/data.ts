@@ -285,9 +285,12 @@ export function formatDay(iso: string): string {
   });
 }
 
+// "registry/repo:tag" -> registry, repo, tag (undefined without a tag)
+const IMAGE_REF = /^([^/]+)\/(.+?)(?::([^/:@]+))?$/;
+
 // Web page of an image in its registry (undefined for unknown registries)
 export function registryUrl(image: string): string | undefined {
-  const match = /^([^/]+)\/(.+?)(?::([^/:@]+))?$/.exec(image);
+  const match = IMAGE_REF.exec(image);
   if (!match) {
     return undefined;
   }
@@ -315,6 +318,41 @@ export function registryUrl(image: string): string | undefined {
       return repo.startsWith("distroless/")
         ? "https://github.com/GoogleContainerTools/distroless"
         : undefined;
+  }
+  return undefined;
+}
+
+// CVE page of an image on its vendor's site (undefined for other vendors):
+// DHI / Docker Hub of the scanned digest, Chainguard / Aikido of their latest
+// image - the link is of the scanned image when it has "sha256-"
+export function vendorCvesUrl(scan: History): string | undefined {
+  const { image, image_digest: digest } = scan;
+  const [, , repo = "", tag = "latest"] = IMAGE_REF.exec(image) ?? [];
+  if (image.startsWith("cgr.dev/chainguard/")) {
+    return `https://images.chainguard.dev/directory/image/${repo.split("/").pop()}/vulnerabilities`;
+  }
+  if (image.startsWith("public.ecr.aws/aikido-dev/")) {
+    return `https://images.aikido.dev/images/${repo.replace(/^aikido-dev\//, "")}`;
+  }
+  // The Docker Hub page needs the DHI definition, e.g. image/python/debian-13/3.15
+  const definition = scan.image_definition ?? "";
+  if (
+    image.startsWith("dhi.io/") &&
+    definition &&
+    digest.startsWith("sha256:")
+  ) {
+    return `https://hub.docker.com/hardened-images/catalog/dhi/${repo}/images/${encodeURIComponent(definition.replace(/^image\//, ""))}/sha256-${digest.slice(7)}/vulnerabilities`;
+  }
+  // Docker Hub shows CVEs per build (Docker Official Images only): needs the
+  // digest of the scanned platform
+  const build = scan.image_platform_digest ?? "";
+  const name = repo.replace(/^library\//, "");
+  if (
+    image.startsWith("docker.io/") &&
+    !name.includes("/") &&
+    build.startsWith("sha256:")
+  ) {
+    return `https://hub.docker.com/layers/library/${name}/${encodeURIComponent(tag)}/images/sha256-${build.slice(7)}`;
   }
   return undefined;
 }

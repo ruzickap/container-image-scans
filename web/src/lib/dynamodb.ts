@@ -21,6 +21,12 @@ export interface History {
   // Missing in scans before the dashboard redesign
   image_size?: number;
   image_created?: string;
+  // Docker Hardened Images only (com.docker.dhi.definition label)
+  image_definition?: string;
+  // The pulled (= scanned) build of a multi-platform image, e.g. linux/arm64
+  // ("" when unknown, missing in older scans)
+  image_platform?: string;
+  image_platform_digest?: string;
   scanned_at: string;
   cves_pk: string;
   cve_total: number;
