@@ -73,6 +73,8 @@ describe("query", () => {
 describe("load", () => {
   beforeEach(() => {
     send.mockReset();
+    localStorage.clear();
+    vi.restoreAllMocks();
   });
 
   it("queries a partition once, but again after an error", async () => {
@@ -84,5 +86,49 @@ describe("load", () => {
     expect(await load("CVES#cached")).toEqual([{ sk: "1" }]);
     expect(await load("CVES#cached")).toEqual([{ sk: "1" }]);
     expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps only CVES partitions in localStorage", async () => {
+    send.mockResolvedValue({ Items: [{ sk: "1" }] });
+
+    await load("CVES#new");
+    await load("LIFECYCLE#new");
+
+    expect(Object.keys(localStorage)).toEqual([
+      "container-image-scans:CVES#new",
+    ]);
+  });
+
+  it("reads a stored CVES partition without a query", async () => {
+    localStorage.setItem(
+      "container-image-scans:CVES#stored",
+      JSON.stringify([{ sk: "2" }]),
+    );
+
+    expect(await load("CVES#stored")).toEqual([{ sk: "2" }]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("drops the stored partitions above 20", async () => {
+    for (let i = 0; i < 20; i++) {
+      localStorage.setItem(`container-image-scans:CVES#old${i}`, "[]");
+    }
+    localStorage.setItem("other", "kept");
+    send.mockResolvedValueOnce({ Items: [{ sk: "3" }] });
+
+    expect(await load("CVES#over")).toEqual([{ sk: "3" }]);
+    expect(Object.keys(localStorage).sort()).toEqual([
+      "container-image-scans:CVES#over",
+      "other",
+    ]);
+  });
+
+  it("loads a partition when localStorage is full", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    send.mockResolvedValueOnce({ Items: [{ sk: "4" }] });
+
+    expect(await load("CVES#full")).toEqual([{ sk: "4" }]);
   });
 });

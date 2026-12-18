@@ -106,16 +106,56 @@ export async function query<T>(
 // query() with a cache - the data changes once a day and the table has only 2 RCU
 const cache = new Map<string, Promise<unknown[]>>();
 
+// CVES#... partitions never change - kept in localStorage across visits, max.
+// 20 (~1.6 MB): all ruzickap.github.io pages share the ~5 MB of the origin
+const STORED = "container-image-scans:";
+const STORED_MAX = 20;
+
+function fromStorage<T>(pk: string): T[] | undefined {
+  try {
+    const value = localStorage.getItem(STORED + pk);
+    return value ? (JSON.parse(value) as T[]) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function toStorage(pk: string, items: unknown[]) {
+  try {
+    const keys = Object.keys(localStorage).filter((key) =>
+      key.startsWith(STORED),
+    );
+    if (keys.length >= STORED_MAX) {
+      keys.forEach((key) => localStorage.removeItem(key));
+    }
+    localStorage.setItem(STORED + pk, JSON.stringify(items));
+  } catch {
+    // Storage full or disabled - the partition is just not kept
+  }
+}
+
 export function load<T>(pk: string, skRange?: [string, string]): Promise<T[]> {
   const key = JSON.stringify([pk, skRange]);
   if (!cache.has(key)) {
+    const stored = !skRange && pk.startsWith("CVES#");
+    const saved = stored ? fromStorage<T>(pk) : undefined;
     // A failed query is tried again next time
     cache.set(
       key,
-      query<T>(pk, skRange).catch((error: unknown) => {
-        cache.delete(key);
-        throw error;
-      }),
+      saved
+        ? Promise.resolve(saved)
+        : query<T>(pk, skRange).then(
+            (items) => {
+              if (stored) {
+                toStorage(pk, items);
+              }
+              return items;
+            },
+            (error: unknown) => {
+              cache.delete(key);
+              throw error;
+            },
+          ),
     );
   }
   return cache.get(key) as Promise<T[]>;
