@@ -370,19 +370,28 @@ def write_items(table: Any, items: list[dict[str, Any]]) -> None:
     table.put_item(Item=latest)
 
 
-def write_day(table: Any, scanned_at: str) -> None:
+def write_day(table: Any, scanned_at: str, finished_at: str = "") -> bool:
     """Add the day of a run to the DAYS partition (sk = YYYY-MM-DD).
 
-    The dashboard lists the days with scans from it (no Scan needed).
+    The dashboard lists the days with scans from it (no Scan needed). The
+    run writes it again with finished_at when all its scans are uploaded:
+    the dashboard keeps the data in the browser until the next finished_at.
+    False when the upload failed.
     """
-    table.put_item(
-        Item={
-            "pk": "DAYS",
-            "sk": scanned_at[:10],
-            "expires_at": int(datetime.fromisoformat(scanned_at).timestamp())
-            + TTL_SECONDS,
-        }
-    )
+    item = {
+        "pk": "DAYS",
+        "sk": scanned_at[:10],
+        "expires_at": int(datetime.fromisoformat(scanned_at).timestamp())
+        + TTL_SECONDS,
+    }
+    if finished_at:
+        item["finished_at"] = finished_at
+    try:
+        table.put_item(Item=item)
+    except (BotoCoreError, ClientError) as error:
+        print(f"ERROR: day upload failed: {error}", file=sys.stderr)
+        return False
+    return True
 
 
 def query_partition(table: Any, pk: str) -> list[dict[str, Any]]:
@@ -660,12 +669,8 @@ def main() -> int:  # pylint: disable=too-many-locals
             failures.append(f"{scanner} (no {secret})")
     # The scanners of one image run at the same time (default: one by one)
     workers = int(os.environ.get("SCAN_WORKERS") or 1)
-    if table is not None:
-        try:
-            write_day(table, scanned_at)
-        except (BotoCoreError, ClientError) as error:
-            print(f"ERROR: day upload failed: {error}", file=sys.stderr)
-            failures.append(f"day {scanned_at[:10]} (upload)")
+    if table is not None and not write_day(table, scanned_at):
+        failures.append(f"day {scanned_at[:10]} (upload)")
     for number, image in enumerate(images, start=1):
         print(
             f"\n{'=' * 80}\n✴️ Scanning [{number}/{len(images)}]: "
@@ -717,6 +722,10 @@ def main() -> int:  # pylint: disable=too-many-locals
         # The CI runner can not keep dozens of images (locally they stay)
         if os.environ.get("CI") == "true":
             run(["docker", "rmi", image.image])
+
+    finished_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if table is not None and not write_day(table, scanned_at, finished_at):
+        failures.append(f"day {scanned_at[:10]} (finish upload)")
 
     print_summary(rows, failures)
     return 1 if failures else 0
