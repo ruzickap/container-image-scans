@@ -140,6 +140,7 @@ describe("load", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("queries a partition once, but again after an error", async () => {
@@ -164,6 +165,23 @@ describe("load", () => {
     await reload();
     await load("LATEST");
     expect(queried()).toEqual([]);
+  });
+
+  it("keeps nothing when the run finished just before a slow check", async () => {
+    const now = Date.now();
+    finishedAt = new Date(now - 30_000).toISOString();
+    let answer = () => {};
+    days = new Promise((resolve) => (answer = resolve));
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+
+    const items = load("LATEST");
+    await vi.waitFor(() => expect(queried()).toEqual(["LATEST"]));
+    // The DAYS answer comes 2 minutes later (throttled, suspended tab)
+    clock.mockReturnValue(now + 120_000);
+    answer();
+    await items;
+
+    expect(stores.size).toBe(0);
   });
 
   it("keeps the data until the next finished upload run", async () => {

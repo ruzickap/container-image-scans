@@ -117,6 +117,8 @@ const CVES_MAX = 200;
 let finished: Promise<string | undefined> | undefined;
 
 function finishedRun(): Promise<string | undefined> {
+  // Reads start after this - the minute counts from here, not from the answer
+  const started = Date.now();
   finished ??= db
     .send(
       new QueryCommand({
@@ -129,7 +131,7 @@ function finishedRun(): Promise<string | undefined> {
     )
     .then(async (page) => {
       const at = page.Items?.[0]?.finished_at as string | undefined;
-      if (!at || Date.now() - Date.parse(at) < 60_000) {
+      if (!at || started - Date.parse(at) < 60_000) {
         return undefined;
       }
       // Data of older runs is not read again
