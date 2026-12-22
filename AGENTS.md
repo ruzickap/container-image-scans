@@ -152,7 +152,7 @@ items until the TTL deletes them.
   **Bun** (`bun.lock`, `web/bunfig.toml` runs scripts on Bun - keep it,
   without it the scripts quietly run on Node.js). Vitest needs
   `pool: "threads"` on Bun (the default process pool fails). Tests next
-  to the code (`*.test.ts`, Vitest + Svelte Testing Library + jsdom) with
+  to the code (`*.test.ts`, Vitest + Svelte Testing Library + happy-dom) with
   the AWS SDK / `query` mocked - add a test for every new behavior.
 - **Workflows**: runner `ubuntu-26.04-arm`; install tools via
   `jdx/mise-action` (not Homebrew or `setup-node`); pin actions to

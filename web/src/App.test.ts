@@ -70,11 +70,15 @@ function rows(table: HTMLElement, from: number, cells: number): string[][] {
 
 describe("App", () => {
   beforeEach(() => {
+    // The fixtures are from 2026-11-20 - keep them in the default 30-day range
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-21T00:00:00Z"));
     load.mockReset();
     location.hash = "";
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     location.hash = "";
   });
 
@@ -653,7 +657,7 @@ describe("App", () => {
     const title = screen.getByRole("button", {
       name: /reported by every scanner/,
     });
-    // At the window top (jsdom: 0) below the title, inside the window
+    // At the window top (happy-dom: 0) below the title, inside the window
     await userEvent.hover(title);
     expect(title.style.getPropertyValue("--top")).toBe("6px");
     expect(title.style.getPropertyValue("--bottom")).toBe("auto");
