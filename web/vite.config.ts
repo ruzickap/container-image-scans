@@ -9,7 +9,7 @@ export default defineConfig({
   base: "./",
   plugins: [svelte(), svelteTesting()],
   test: {
-    environment: "jsdom",
+    environment: "happy-dom",
     // Bun runtime can not start the default "forks" pool (child process IPC) - worker threads work
     pool: "threads",
     setupFiles: ["./src/test-setup.ts"],
