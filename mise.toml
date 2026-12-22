@@ -1,9 +1,9 @@
 [tools]
-bun = "1.4.5"
-fnox = "1.53.0"
-grype = "0.122.1"
+bun = "1.5.0"
+fnox = "1.54.0"
+grype = "0.124.0"
 trivy = "0.77.0"
-uv = "0.13.17"
+uv = "0.14.0"
 
 # Wiz CLI - scans only with WIZ_CLIENT_ID / WIZ_CLIENT_SECRET set
 [tools."http:wizcli"]
